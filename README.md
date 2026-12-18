@@ -63,7 +63,7 @@ curl -sS https://tdk-sozluk-mcp.<hesap-adı>.workers.dev/mcp \
 
 ## API erişim kontrolü
 
-`.github/workflows/check-api.yml` iş akışı GitHub Actions'tan üç istek atar: başlıksız (403 beklenir), `Origin`+`Referer` ile (200 beklenir) ve doğrudan `sozluk.gov.tr/gts` (200 beklenir). Böylece Cloudflare dışından da erişimin çalışıp çalışmadığını Actions sekmesinden görürsün.
+`.github/workflows/check-api.yml` iş akışı GitHub Actions'tan beş istek atar ve Actions sekmesinde sonucu gösterir: başlıksız istek 403, `Origin`+`Referer`+mobil UA 403, tam tarayıcı başlıkları (`Sec-Fetch-*` dahil, masaüstü Chrome UA) 200, sayfa çerezleriyle istek 403, doğrudan `sozluk.gov.tr/gts` 200. Yani özel sözlük API'si tarayıcı benzeri başlık kümesini istiyor; sunucudaki `ozelSorgula` bu çalışan kümeyi gönderir. Eller serbest olsun diye kullanıcı sayfası gibi görünen bir başlık taklidi yapıyoruz; TDK bu uçları kapatırsa araç "TDK API ... 403 döndürdü" mesajı verir.
 
 ## Geliştirme
 
