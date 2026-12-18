@@ -141,13 +141,19 @@ const BICIMLENDIRICILER: Record<OzelUc, (k: Record<string, Json>) => string> = {
 
 async function ozelSorgula(uc: OzelUc, kelime: string): Promise<Json> {
 	const url = `${OZEL_API}/${uc}?ara=${encodeURIComponent(kelime)}&searchType=web`;
+	// Ölçüm (.github/workflows/check-api.yml): Origin+Referer+tarayıcı UA tek başına yetmiyor (403);
+	// Sec-Fetch-* başlıkları da gönderilince 200 döndürüyor. Bu küme o çalışan durumu kopyalar.
 	const yanit = await fetch(url, {
 		headers: {
-			Accept: "application/json",
+			Accept: "*/*",
+			"Accept-Language": "tr-TR,tr;q=0.9",
 			Origin: OZEL_ORIGIN,
-			Referer: `${OZEL_ORIGIN}/kelime/${encodeURIComponent(kelime)}`,
+			Referer: `${OZEL_ORIGIN}/`,
+			"Sec-Fetch-Dest": "empty",
+			"Sec-Fetch-Mode": "cors",
+			"Sec-Fetch-Site": "cross-site",
 			"User-Agent":
-				"Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+				"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36",
 		},
 	});
 	if (!yanit.ok) {
