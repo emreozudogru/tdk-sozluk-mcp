@@ -1,0 +1,346 @@
+import { McpServer } from "@modelcontextprotocol/server";
+import { createMcpHandler } from "agents/mcp/server";
+import { z } from "zod";
+
+const OZEL_ORIGIN = "https://ozel.sozluk.gov.tr";
+const OZEL_API = "https://api.sozluk.gov.tr";
+const GTS_API = "https://sozluk.gov.tr/gts";
+
+// ozel.sozluk.gov.tr sayfasının sorguladığı özel sözlük uçları.
+// Düzen: [uç adı, Türkçe sözlük adı]
+const OZEL_SOZLUKLER = [
+	["kisi-ad", "Kişi Adları"],
+	["bilim-sanat", "Bilim ve Sanat Terimleri"],
+	["ads", "Atasözleri ve Deyimler"],
+	["bati", "Türkçede Batı Kökenli Kelimeler"],
+	["ts", "Tarama"],
+	["ds", "Derleme"],
+	["yeni-derleme", "Yeni Derleme"],
+	["etms", "Eren Türk Dilinin Etimolojik Sözlüğü"],
+	["koken-bilgisi", "Köken Bilgisi"],
+	["osmanlica", "Osmanlı Türkçesi"],
+	["lehceler", "Karşılaştırmalı Türk Lehçeleri"],
+	["ls", "TDK Lehçe Sözlükleri"],
+	["hts", "TDK Tarihî Sözlükler"],
+	["ysk", "Yabancı Sözcükler Kılavuzu"],
+	["antonym", "Zıt Anlamlılar"],
+] as const;
+
+type OzelUc = (typeof OZEL_SOZLUKLER)[number][0];
+
+const ozelUcAdlari = OZEL_SOZLUKLER.map(([uc]) => uc) as [OzelUc, ...OzelUc[]];
+
+type Json = unknown;
+
+function stripHtml(s: unknown): string {
+	if (typeof s !== "string") return "";
+	return s
+		.replace(/<br\s*\/?>/gi, "\n")
+		.replace(/<[^>]+>/g, "")
+		.replace(/&nbsp;/g, " ")
+		.replace(/&amp;/g, "&")
+		.replace(/&lt;/g, "<")
+		.replace(/&gt;/g, ">")
+		.replace(/&quot;/g, '"')
+		.replace(/&#39;/g, "'")
+		.replace(/\n{3,}/g, "\n\n")
+		.trim();
+}
+
+function toStr(v: unknown): string {
+	if (v === null || v === undefined) return "";
+	return typeof v === "string" ? v : JSON.stringify(v);
+}
+
+const CINSIYET: Record<string, string> = {
+	"1": "Kadın",
+	"2": "Erkek",
+	"3": "Belirtilmemiş",
+};
+
+// Her uç için tek bir kaydı kısa metne çeviren biçimlendiriciler.
+const BICIMLENDIRICILER: Record<OzelUc, (k: Record<string, Json>) => string> = {
+	"kisi-ad": (k) => {
+		const anlamlar = Array.isArray(k.anlamlar) ? k.anlamlar : [];
+		const satirlar = anlamlar.map((a) => {
+			const an = a as Record<string, Json>;
+			const kok = an.koken ? `(${toStr(an.koken)}) ` : "";
+			return `${kok}${toStr(an.anlam)}`;
+		});
+		return `**${toStr(k.ad)}** — Cinsiyet: ${CINSIYET[toStr(k.cins)] ?? toStr(k.cins)}\n${satirlar.join("\n")}`;
+	},
+	"bilim-sanat": (k) => {
+		const satir = [`**${toStr(k.sozcuk)}**: ${stripHtml(k.anlam)}`];
+		if (k.sozluk_ad) satir.push(`Sözlük: ${toStr(k.sozluk_ad)}${k.yaytar ? ` (${toStr(k.yaytar)})` : ""}`);
+		const diller = ["ingiliz", "fransiz", "alman", "latin"]
+			.filter((d) => k[d])
+			.map((d) => `${d}: ${toStr(k[d])}`);
+		if (diller.length) satir.push(diller.join(", "));
+		return satir.join("\n");
+	},
+	"ads": (k) => {
+		const tur = k.turu2 ? ` (${toStr(k.turu2)})` : "";
+		return `**${toStr(k.sozum)}**${tur}\n${stripHtml(k.anlami)}`;
+	},
+	"bati": (k) => {
+		const kok = [k.kistdil, k.dilacik].filter(Boolean).map(toStr).join(" ");
+		return `**${toStr(k.sozcuk)}**${kok ? ` (${kok})` : ""}\n${stripHtml(k.anlam)}`;
+	},
+	"ts": (k) => {
+		const tarama = Array.isArray(k.tarama) ? k.tarama : [];
+		const anlamlar = tarama.map((t) => {
+			const tt = t as Record<string, Json>;
+			return `- ${stripHtml(tt.anlam)}${tt.cilt ? ` (cilt ${toStr(tt.cilt)})` : ""}`;
+		});
+		return `**${toStr(k.kelime)}**\n${anlamlar.join("\n")}`;
+	},
+	"ds": (k) => {
+		const sehir = stripHtml(k.sehir).replace(/^-/, "");
+		return `**${toStr(k.madde)}**: ${stripHtml(k.anlam)}${sehir ? ` — ${sehir}` : ""}`;
+	},
+	"yeni-derleme": (k) => {
+		const satir = [`**${toStr(k.madde_basi)}**: ${stripHtml(k.anlam)}`];
+		if (k.derleme_yeri) satir.push(`Yer: ${stripHtml(k.derleme_yeri)}`);
+		if (k.ornek) satir.push(`Örnek: ${stripHtml(k.ornek)}`);
+		return satir.join("\n");
+	},
+	"koken-bilgisi": (k) => {
+		const satir = [`**${toStr(k.word)}**${k.meaning ? `: ${stripHtml(k.meaning)}` : ""}`];
+		if (k.etimology) satir.push(stripHtml(k.etimology));
+		return satir.join("\n");
+	},
+	"lehceler": (k) => {
+		const diller = Object.keys(k)
+			.filter((d) => /^(azerice|baskurtca|kazakca|kirgizca|ozbekce|tatarca|turkmence|uygurca|rusca)\d+$/.test(d) && k[d])
+			.map((d) => `${d.replace(/\d+$/, "")}: ${toStr(k[d])}`);
+		return `**${toStr(k.asil)}**${k.turkce ? ` (Türkçe: ${toStr(k.turkce)})` : ""}\n${diller.join(", ")}`;
+	},
+	"ls": (k) => {
+		const satir = [`**${toStr(k.madde)}**: ${stripHtml(k.anlam)}`];
+		if (k.sozluk_ad) satir.push(`Sözlük: ${toStr(k.sozluk_ad)}`);
+		return satir.join("\n");
+	},
+	"hts": (k) => {
+		const satir = [`**${toStr(k.madde)}**: ${stripHtml(k.anlam)}`];
+		if (k.sozluk_ad) satir.push(`Sözlük: ${toStr(k.sozluk_ad)}${k.year ? ` (${toStr(k.year)})` : ""}`);
+		return satir.join("\n");
+	},
+	"ysk": (k) => {
+		const satir = [`**${toStr(k.kelime)}**${k.koken ? ` (${toStr(k.koken)})` : ""}`];
+		if (k.karsilik) satir.push(`Karşılık: ${stripHtml(k.karsilik)}`);
+		if (k.anlam) satir.push(`Anlam: ${stripHtml(k.anlam)}`);
+		return satir.join("\n");
+	},
+	"antonym": (k) => {
+		const zit = Array.isArray(k.zitAnlamlar) ? k.zitAnlamlar.map(toStr) : [];
+		return `**${toStr(k.madde)}**: zıt anlamlıları ${zit.length ? zit.join(", ") : "yok"}`;
+	},
+	"etms": (k) => JSON.stringify(k),
+	"osmanlica": (k) => JSON.stringify(k),
+};
+
+async function ozelSorgula(uc: OzelUc, kelime: string): Promise<Json> {
+	const url = `${OZEL_API}/${uc}?ara=${encodeURIComponent(kelime)}&searchType=web`;
+	const yanit = await fetch(url, {
+		headers: {
+			Accept: "application/json",
+			Origin: OZEL_ORIGIN,
+			Referer: `${OZEL_ORIGIN}/kelime/${encodeURIComponent(kelime)}`,
+			"User-Agent":
+				"Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+		},
+	});
+	if (!yanit.ok) {
+		throw new Error(`TDK API ${uc} ucu ${yanit.status} döndürdü`);
+	}
+	return (await yanit.json()) as Json;
+}
+
+async function ozelAra(kelime: string, uc: OzelUc, limit: number): Promise<string> {
+	const ad = OZEL_SOZLUKLER.find(([u]) => u === uc)?.[1] ?? uc;
+	let veri: Json;
+	try {
+		veri = await ozelSorgula(uc, kelime);
+	} catch (e) {
+		return `## ${ad}\nHata: ${e instanceof Error ? e.message : String(e)}`;
+	}
+	const liste = Array.isArray(veri) ? veri : veri && typeof veri === "object" ? [veri] : [];
+	if (liste.length === 0) return `## ${ad}\nSonuç yok.`;
+	const bicimle = BICIMLENDIRICILER[uc];
+	const gosterilen = liste.slice(0, limit);
+	const govde = gosterilen
+		.map((k) => bicimle(k as Record<string, Json>))
+		.join("\n\n");
+	const ek = liste.length > limit ? `\n\n(${liste.length} sonuçtan ilk ${limit} tanesi gösteriliyor)` : "";
+	return `## ${ad} (${liste.length} sonuç)\n${govde}${ek}`;
+}
+
+type GtsAnlam = {
+	anlam?: string;
+	ozelliklerListe?: { kisa_adi?: string }[];
+	orneklerListe?: { ornek?: string; yazar?: { kisa_adi?: string }[] }[];
+};
+
+type GtsMadde = {
+	madde?: string;
+	lisan?: string;
+	birlesikler?: string;
+	anlamlarListe?: GtsAnlam[];
+	atasozu?: { madde?: string }[];
+};
+
+function gtsBicimle(maddeler: GtsMadde[]): string {
+	return maddeler
+		.map((m) => {
+			const anlamlar = (m.anlamlarListe ?? []).map((a, i) => {
+				const ozellik = (a.ozelliklerListe ?? []).map((o) => o.kisa_adi).filter(Boolean).join ", ";
+				const anlam = stripHtml(a.anlam);
+				const ornek = (a.orneklerListe ?? [])
+					.map((o) => {
+						const yazar = (o.yazar ?? []).map((y) => y.kisa_adi).filter(Boolean).join(", ");
+						return `  - Örnek: "${stripHtml(o.ornek)}"${yazar ? ` (${yazar})` : ""}`;
+					})
+					.join("\n");
+				return `${i + 1}. ${ozellik ? `(${ozellik}) ` : ""}${anlam}${ornek ? `\n${ornek}` : ""}`;
+			});
+			const satirlar = [`### ${m.lisan ? `${m.lisan} ` : ""}${m.madde ?? ""}`, anlamlar.join("\n")];
+			if (m.birlesikler) satirlar.push(`Birleşikler: ${m.birlesikler}`);
+			if (m.atasozu?.length) satirlar.push(`Atasözü/deyim: ${m.atasozu.map((a) => a.madde).filter(Boolean).join("; ")}`);
+			return satirlar.filter(Boolean).join("\n");
+		})
+		.join("\n\n");
+}
+
+async function gtsAra(kelime: string): Promise<string> {
+	const url = `${GTS_API}?ara=${encodeURIComponent(kelime)}`;
+	let yanit: Response;
+	try {
+		yanit = await fetch(url, {
+			headers: {
+				Accept: "application/json",
+				"User-Agent": "tdk-sozluk-mcp/1.0 (+https://github.com/emreozudogru/tdk-sozluk-mcp)",
+			},
+		});
+	} catch (e) {
+		return `Güncel Türkçe Sözlük'e ulaşılamadı: ${e instanceof Error ? e.message : String(e)}`;
+	}
+	if (yanit.status === 404) return `Güncel Türkçe Sözlük'te "${kelime}" bulunamadı.`;
+	if (!yanit.ok) return `Güncel Türkçe Sözlük ${yanit.status} döndürdü.`;
+	const veri = (await yanit.json()) as Json;
+	if (veri && typeof veri === "object" && !Array.isArray(veri) && (veri as { error?: string }).error) {
+		return `Güncel Türkçe Sözlük'te "${kelime}" bulunamadı.`;
+	}
+	const liste = Array.isArray(veri) ? (veri as GtsMadde[]) : [];
+	if (liste.length === 0) return `Güncel Türkçe Sözlük'te "${kelime}" bulunamadı.`;
+	return `## Güncel Türkçe Sözlük: ${kelime}\n\n${gtsBicimle(liste)}`;
+}
+
+function createServer() {
+	const server = new McpServer({
+		name: "tdk-sozluk-mcp",
+		version: "1.0.0",
+	});
+
+	server.registerTool(
+		"tdk_gts_ara",
+		{
+			title: "Güncel Türkçe Sözlük'te ara",
+			description:
+				"Türk Dil Kurumu Güncel Türkçe Sözlük'te (sozluk.gov.tr) bir kelimeyi arar. Anlamlar, özellik etiketleri, örnek cümleler, birleşik kelimeler ve ilgili atasözü/deyimleri döndürür.",
+			inputSchema: z.object({
+				kelime: z.string().min(1).describe("Aranacak kelime veya kelime grubu"),
+			}),
+		},
+		async ({ kelime }) => ({
+			content: [{ type: "text", text: await gtsAra(kelime.trim()) }],
+		}),
+	);
+
+	server.registerTool(
+		"tdk_ozel_sozluk_ara",
+		{
+			title: "TDK özel sözlüklerinde ara",
+			description:
+				"Türk Dil Kurumu Özel Amaçlı Sözlükler'de (ozel.sozluk.gov.tr) bir kelimeyi arar: Kişi Adları, Bilim ve Sanat Terimleri, Atasözleri ve Deyimler, Tarama, Derleme, Yeni Derleme, Eren Etimoloji, Köken Bilgisi, Osmanlı Türkçesi, Karşılaştırmalı Lehçeler, TDK Lehçe ve Tarihî Sözlükler, Yabancı Sözcükler Kılavuzu, Zıt Anlamlılar. sozluk parametresi verilmezse hepsine bakar.",
+			inputSchema: z.object({
+				kelime: z.string().min(1).describe("Aranacak kelime"),
+				sozluk: z
+					.enum(["tumu", ...ozelUcAdlari])
+					.optional()
+					.describe(
+						"Tek bir sözlük seçilebilir. Uç adları: kisi-ad (Kişi Adları), bilim-sanat (Bilim ve Sanat Terimleri), ads (Atasözleri ve Deyimler), bati (Batı Kökenli Kelimeler), ts (Tarama), ds (Derleme), yeni-derleme (Yeni Derleme), etms (Eren Etimoloji), koken-bilgisi (Köken Bilgisi), osmanlica (Osmanlı Türkçesi), lehceler (Karşılaştırmalı Lehçeler), ls (TDK Lehçe Sözlükleri), hts (TDK Tarihî Sözlükler), ysk (Yabancı Sözcükler Kılavuzu), antonym (Zıt Anlamlılar). Varsayılan: tumu.",
+					),
+				limit: z
+					.number()
+					.int()
+					.min(1)
+					.max(20)
+					.optional()
+					.describe("Her sözlük için gösterilecek en fazla sonuç sayısı (varsayılan 5)"),
+			}),
+		},
+		async ({ kelime, sozluk, limit }) => {
+			const k = kelime.trim();
+			const secili = sozluk && sozluk !== "tumu" ? [sozluk] : [...ozelUcAdlari];
+			const parcalar = await Promise.all(secili.map((uc) => ozelAra(k, uc, limit ?? 5)));
+			const baslik = `# TDK Özel Sözlükler: ${k}`;
+			const govde = parcalar
+				.filter((p) => !p.endsWith("Sonuç yok."))
+				.join("\n\n");
+			const text = govde
+				? `${baslik}\n\n${govde}`
+				: `${baslik}\n\nSeçilen sözlüklerde "${k}" için sonuç bulunamadı.`;
+			return { content: [{ type: "text", text }] };
+		},
+	);
+
+	return server;
+}
+
+const handler = createMcpHandler(createServer);
+
+export default {
+	async fetch(request: Request, env: Env, ctx: ExecutionContext) {
+		const url = new URL(request.url);
+		if (url.pathname === "/" && request.method === "GET" && !url.searchParams.has("kelime")) {
+			return new Response(
+				"tdk-sozluk-mcp — MCP uç noktası: /mcp\nHızlı deneme: /ara?kelime=Aksel&sozluk=kisi-ad (sozluk=all için tümü)\n",
+				{ headers: { "content-type": "text/plain; charset=utf-8" } },
+			);
+		}
+		// Tarayıcıdan hızlı deneme için ham JSON köprüsü.
+		const kelime = url.searchParams.get("kelime");
+		if (url.pathname === "/ara" && request.method === "GET" && kelime) {
+			const sozluk = url.searchParams.get("sozluk") ?? "all";
+			try {
+				if (sozluk === "gts") {
+					const yanit = await fetch(`${GTS_API}?ara=${encodeURIComponent(kelime)}`);
+					return new Response(await yanit.text(), {
+						status: yanit.status,
+						headers: { "content-type": "application/json; charset=utf-8" },
+					});
+				}
+				const uclar = sozluk === "all" ? [...ozelUcAdlari] : [sozluk as OzelUc];
+				const sonuc: Record<string, Json> = {};
+				await Promise.all(
+					uclar.map(async (uc) => {
+						try {
+							sonuc[uc] = await ozelSorgula(uc, kelime);
+						} catch (e) {
+							sonuc[uc] = { error: e instanceof Error ? e.message : String(e) };
+						}
+					}),
+				);
+				return new Response(JSON.stringify(sonuc, null, 2), {
+					headers: { "content-type": "application/json; charset=utf-8" },
+				});
+			} catch (e) {
+				return new Response(JSON.stringify({ error: e instanceof Error ? e.message : String(e) }), {
+					status: 502,
+					headers: { "content-type": "application/json; charset=utf-8" },
+				});
+			}
+		}
+		return handler(request, env, ctx);
+	},
+} satisfies ExportedHandler<Env>;
