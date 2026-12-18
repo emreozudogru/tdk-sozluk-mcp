@@ -193,7 +193,7 @@ function gtsBicimle(maddeler: GtsMadde[]): string {
 	return maddeler
 		.map((m) => {
 			const anlamlar = (m.anlamlarListe ?? []).map((a, i) => {
-				const ozellik = (a.ozelliklerListe ?? []).map((o) => o.kisa_adi).filter(Boolean).join ", ";
+				const ozellik = (a.ozelliklerListe ?? []).map((o) => o.kisa_adi).filter(Boolean).join(", ");
 				const anlam = stripHtml(a.anlam);
 				const ornek = (a.orneklerListe ?? [])
 					.map((o) => {
