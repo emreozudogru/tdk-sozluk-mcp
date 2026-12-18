@@ -8,11 +8,12 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: Başlıksız istek (ozel API)
+      - name: 1) Başlıksız istek
         run: |
-          curl -sS -o /tmp/a.json -w "durum: %{http_code}\n" "https://api.sozluk.gov.tr/kisi-ad?ara=Aksel&searchType=web"
+          curl -sS -D /tmp/h1.txt -o /tmp/a.json -w "durum: %{http_code}\n" "https://api.sozluk.gov.tr/kisi-ad?ara=Aksel&searchType=web"
+          grep -i '^server\|^cf-\|^x-' /tmp/h1.txt || true
           head -c 300 /tmp/a.json; echo
-      - name: Origin + Referer başlıklarıyla istek (ozel API)
+      - name: 2) Origin + Referer + UA
         run: |
           curl -sS -o /tmp/b.json -w "durum: %{http_code}\n" \
             -H "Origin: https://ozel.sozluk.gov.tr" \
@@ -20,7 +21,29 @@ jobs:
             -H "User-Agent: Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1" \
             "https://api.sozluk.gov.tr/kisi-ad?ara=Aksel&searchType=web"
           head -c 300 /tmp/b.json; echo
-      - name: Güncel Türkçe Sözlük (sozluk.gov.tr/gts)
+      - name: 3) Tam tarayıcı başlıkları (Sec-Fetch vb.)
         run: |
-          curl -sS -o /tmp/c.json -w "durum: %{http_code}\n" "https://sozluk.gov.tr/gts?ara=aksak"
-          head -c 200 /tmp/c.json; echo
+          curl -sS -o /tmp/c.json -w "durum: %{http_code}\n" \
+            -H "Accept: */*" \
+            -H "Accept-Language: tr-TR,tr;q=0.9" \
+            -H "Origin: https://ozel.sozluk.gov.tr" \
+            -H "Referer: https://ozel.sozluk.gov.tr/" \
+            -H "Sec-Fetch-Dest: empty" \
+            -H "Sec-Fetch-Mode: cors" \
+            -H "Sec-Fetch-Site: cross-site" \
+            -H "User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36" \
+            "https://api.sozluk.gov.tr/kisi-ad?ara=Aksel&searchType=web"
+          head -c 300 /tmp/c.json; echo
+      - name: 4) Önce sayfa çerezleri alıp çerezle istek
+        run: |
+          curl -sS -c /tmp/cookies.txt -o /dev/null -w "sayfa: %{http_code}\n" "https://ozel.sozluk.gov.tr/kelime/Aksel"
+          cat /tmp/cookies.txt || true
+          curl -sS -b /tmp/cookies.txt -o /tmp/d.json -w "durum: %{http_code}\n" \
+            -H "Origin: https://ozel.sozluk.gov.tr" \
+            -H "Referer: https://ozel.sozluk.gov.tr/kelime/Aksel" \
+            "https://api.sozluk.gov.tr/kisi-ad?ara=Aksel&searchType=web"
+          head -c 300 /tmp/d.json; echo
+      - name: 5) Güncel Türkçe Sözlük (sozluk.gov.tr/gts)
+        run: |
+          curl -sS -o /tmp/e.json -w "durum: %{http_code}\n" "https://sozluk.gov.tr/gts?ara=aksak"
+          head -c 200 /tmp/e.json; echo
