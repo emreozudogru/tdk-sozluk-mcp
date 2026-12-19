@@ -50,7 +50,17 @@ jobs:
           head -c 200 /tmp/e.json; echo
       - name: 6) Becerideki betik (skills/tdk-sozluk/scripts/tdk.mjs)
         run: |
-          node skills/tdk-sozluk/scripts/tdk.mjs Aksel | tee /tmp/skill.txt
-          grep -q "Sel gibi ak" /tmp/skill.txt && echo "isim anlamı geldi" || (echo "isim anlamı yok"; exit 1)
-          node skills/tdk-sozluk/scripts/tdk.mjs göz --sozluk=bilim-sanat | head -40
-          node skills/tdk-sozluk/scripts/tdk.mjs aksak --json | head -20
+          node skills/tdk-sozluk/scripts/tdk.mjs Aksel | tee /tmp/aksel.txt
+          # Tekrar eden anlam satırı teke inmeli, sahipsiz tırnak kalkmalı.
+          test "$(grep -c "Sel gibi ak" /tmp/aksel.txt)" = "1"
+          grep -Fq "Sel gibi ak anlamında kullanılan bir ad." /tmp/aksel.txt
+          ! grep -Fq 'gibi ak"' /tmp/aksel.txt
+          # --json ham veriye dokunmamalı: iki kayıt ve tırnak hâlâ orada.
+          node skills/tdk-sozluk/scripts/tdk.mjs Aksel --json > /tmp/aksel.json
+          test "$(grep -c "Sel gibi ak" /tmp/aksel.json)" = "2"
+          grep -Fq 'Sel gibi ak\" anlamında' /tmp/aksel.json
+          node skills/tdk-sozluk/scripts/tdk.mjs Göktuğ | tee /tmp/goktug.txt
+          grep -Fq "Savaşmayı seven kimse." /tmp/goktug.txt
+          test "$(grep -c "Savaşmayı seven kimse." /tmp/goktug.txt)" = "1"
+          node skills/tdk-sozluk/scripts/tdk.mjs Alp | tee /tmp/alp.txt
+          grep -Fq "Yiğit, kahraman, cesur, bahadır kimse." /tmp/alp.txt

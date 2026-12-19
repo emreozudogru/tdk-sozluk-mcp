@@ -52,6 +52,26 @@ function toStr(v: unknown): string {
 	return typeof v === "string" ? v : JSON.stringify(v);
 }
 
+// Aynı sözlükte birebir tekrarlanan satırları ilkini koruyarak tekilleştirir.
+function tekille<T>(liste: T[]): T[] {
+	const gorulen = new Set<T>();
+	const sonuc: T[] = [];
+	for (const oge of liste) {
+		if (gorulen.has(oge)) continue;
+		gorulen.add(oge);
+		sonuc.push(oge);
+	}
+	return sonuc;
+}
+
+// Anlam metnindeki dengesiz çift tırnağı (sahipsiz tırnak) kaldırır; anlamı değiştirmez.
+function tirnakDuzelt(metin: string): string {
+	const say = (metin.match(/"/g) ?? []).length;
+	if (say % 2 === 0) return metin;
+	const son = metin.lastIndexOf('"');
+	return (metin.slice(0, son) + metin.slice(son + 1)).trim();
+}
+
 const CINSIYET: Record<string, string> = {
 	"1": "Kadın",
 	"2": "Erkek",
@@ -62,15 +82,17 @@ const CINSIYET: Record<string, string> = {
 const BICIMLENDIRICILER: Record<OzelUc, (k: Record<string, Json>) => string> = {
 	"kisi-ad": (k) => {
 		const anlamlar = Array.isArray(k.anlamlar) ? k.anlamlar : [];
-		const satirlar = anlamlar.map((a) => {
-			const an = a as Record<string, Json>;
-			const kok = an.koken ? `(${toStr(an.koken)}) ` : "";
-			return `${kok}${toStr(an.anlam)}`;
-		});
+		const satirlar = tekille(
+			anlamlar.map((a) => {
+				const an = a as Record<string, Json>;
+				const kok = an.koken ? `(${toStr(an.koken)}) ` : "";
+				return `${kok}${tirnakDuzelt(toStr(an.anlam))}`;
+			}),
+		);
 		return `**${toStr(k.ad)}** — Cinsiyet: ${CINSIYET[toStr(k.cins)] ?? toStr(k.cins)}\n${satirlar.join("\n")}`;
 	},
 	"bilim-sanat": (k) => {
-		const satir = [`**${toStr(k.sozcuk)}**: ${stripHtml(k.anlam)}`];
+		const satir = [`**${toStr(k.sozcuk)}**: ${tirnakDuzelt(stripHtml(k.anlam))}`];
 		if (k.sozluk_ad) satir.push(`Sözlük: ${toStr(k.sozluk_ad)}${k.yaytar ? ` (${toStr(k.yaytar)})` : ""}`);
 		const diller = ["ingiliz", "fransiz", "alman", "latin"]
 			.filter((d) => k[d])
@@ -80,32 +102,34 @@ const BICIMLENDIRICILER: Record<OzelUc, (k: Record<string, Json>) => string> = {
 	},
 	"ads": (k) => {
 		const tur = k.turu2 ? ` (${toStr(k.turu2)})` : "";
-		return `**${toStr(k.sozum)}**${tur}\n${stripHtml(k.anlami)}`;
+		return `**${toStr(k.sozum)}**${tur}\n${tirnakDuzelt(stripHtml(k.anlami))}`;
 	},
 	"bati": (k) => {
 		const kok = [k.kistdil, k.dilacik].filter(Boolean).map(toStr).join(" ");
-		return `**${toStr(k.sozcuk)}**${kok ? ` (${kok})` : ""}\n${stripHtml(k.anlam)}`;
+		return `**${toStr(k.sozcuk)}**${kok ? ` (${kok})` : ""}\n${tirnakDuzelt(stripHtml(k.anlam))}`;
 	},
 	"ts": (k) => {
 		const tarama = Array.isArray(k.tarama) ? k.tarama : [];
-		const anlamlar = tarama.map((t) => {
-			const tt = t as Record<string, Json>;
-			return `- ${stripHtml(tt.anlam)}${tt.cilt ? ` (cilt ${toStr(tt.cilt)})` : ""}`;
-		});
+		const anlamlar = tekille(
+			tarama.map((t) => {
+				const tt = t as Record<string, Json>;
+				return `- ${tirnakDuzelt(stripHtml(tt.anlam))}${tt.cilt ? ` (cilt ${toStr(tt.cilt)})` : ""}`;
+			}),
+		);
 		return `**${toStr(k.kelime)}**\n${anlamlar.join("\n")}`;
 	},
 	"ds": (k) => {
 		const sehir = stripHtml(k.sehir).replace(/^-/, "");
-		return `**${toStr(k.madde)}**: ${stripHtml(k.anlam)}${sehir ? ` — ${sehir}` : ""}`;
+		return `**${toStr(k.madde)}**: ${tirnakDuzelt(stripHtml(k.anlam))}${sehir ? ` — ${sehir}` : ""}`;
 	},
 	"yeni-derleme": (k) => {
-		const satir = [`**${toStr(k.madde_basi)}**: ${stripHtml(k.anlam)}`];
+		const satir = [`**${toStr(k.madde_basi)}**: ${tirnakDuzelt(stripHtml(k.anlam))}`];
 		if (k.derleme_yeri) satir.push(`Yer: ${stripHtml(k.derleme_yeri)}`);
 		if (k.ornek) satir.push(`Örnek: ${stripHtml(k.ornek)}`);
 		return satir.join("\n");
 	},
 	"koken-bilgisi": (k) => {
-		const satir = [`**${toStr(k.word)}**${k.meaning ? `: ${stripHtml(k.meaning)}` : ""}`];
+		const satir = [`**${toStr(k.word)}**${k.meaning ? `: ${tirnakDuzelt(stripHtml(k.meaning))}` : ""}`];
 		if (k.etimology) satir.push(stripHtml(k.etimology));
 		return satir.join("\n");
 	},
@@ -116,19 +140,19 @@ const BICIMLENDIRICILER: Record<OzelUc, (k: Record<string, Json>) => string> = {
 		return `**${toStr(k.asil)}**${k.turkce ? ` (Türkçe: ${toStr(k.turkce)})` : ""}\n${diller.join(", ")}`;
 	},
 	"ls": (k) => {
-		const satir = [`**${toStr(k.madde)}**: ${stripHtml(k.anlam)}`];
+		const satir = [`**${toStr(k.madde)}**: ${tirnakDuzelt(stripHtml(k.anlam))}`];
 		if (k.sozluk_ad) satir.push(`Sözlük: ${toStr(k.sozluk_ad)}`);
 		return satir.join("\n");
 	},
 	"hts": (k) => {
-		const satir = [`**${toStr(k.madde)}**: ${stripHtml(k.anlam)}`];
+		const satir = [`**${toStr(k.madde)}**: ${tirnakDuzelt(stripHtml(k.anlam))}`];
 		if (k.sozluk_ad) satir.push(`Sözlük: ${toStr(k.sozluk_ad)}${k.year ? ` (${toStr(k.year)})` : ""}`);
 		return satir.join("\n");
 	},
 	"ysk": (k) => {
 		const satir = [`**${toStr(k.kelime)}**${k.koken ? ` (${toStr(k.koken)})` : ""}`];
-		if (k.karsilik) satir.push(`Karşılık: ${stripHtml(k.karsilik)}`);
-		if (k.anlam) satir.push(`Anlam: ${stripHtml(k.anlam)}`);
+		if (k.karsilik) satir.push(`Karşılık: ${tirnakDuzelt(stripHtml(k.karsilik))}`);
+		if (k.anlam) satir.push(`Anlam: ${tirnakDuzelt(stripHtml(k.anlam))}`);
 		return satir.join("\n");
 	},
 	"antonym": (k) => {
@@ -174,9 +198,7 @@ async function ozelAra(kelime: string, uc: OzelUc, limit: number): Promise<strin
 	if (liste.length === 0) return `## ${ad}\nSonuç yok.`;
 	const bicimle = BICIMLENDIRICILER[uc];
 	const gosterilen = liste.slice(0, limit);
-	const govde = gosterilen
-		.map((k) => bicimle(k as Record<string, Json>))
-		.join("\n\n");
+	const govde = tekille(gosterilen.map((k) => bicimle(k as Record<string, Json>))).join("\n\n");
 	const ek = liste.length > limit ? `\n\n(${liste.length} sonuçtan ilk ${limit} tanesi gösteriliyor)` : "";
 	return `## ${ad} (${liste.length} sonuç)\n${govde}${ek}`;
 }
@@ -196,25 +218,25 @@ type GtsMadde = {
 };
 
 function gtsBicimle(maddeler: GtsMadde[]): string {
-	return maddeler
-		.map((m) => {
-			const anlamlar = (m.anlamlarListe ?? []).map((a, i) => {
-				const ozellik = (a.ozelliklerListe ?? []).map((o) => o.kisa_adi).filter(Boolean).join(", ");
-				const anlam = stripHtml(a.anlam);
-				const ornek = (a.orneklerListe ?? [])
-					.map((o) => {
-						const yazar = (o.yazar ?? []).map((y) => y.kisa_adi).filter(Boolean).join(", ");
-						return `  - Örnek: "${stripHtml(o.ornek)}"${yazar ? ` (${yazar})` : ""}`;
-					})
-					.join("\n");
-				return `${i + 1}. ${ozellik ? `(${ozellik}) ` : ""}${anlam}${ornek ? `\n${ornek}` : ""}`;
-			});
-			const satirlar = [`### ${m.lisan ? `${m.lisan} ` : ""}${m.madde ?? ""}`, anlamlar.join("\n")];
-			if (m.birlesikler) satirlar.push(`Birleşikler: ${m.birlesikler}`);
-			if (m.atasozu?.length) satirlar.push(`Atasözü/deyim: ${m.atasozu.map((a) => a.madde).filter(Boolean).join("; ")}`);
-			return satirlar.filter(Boolean).join("\n");
-		})
-		.join("\n\n");
+	const bloklar = maddeler.map((m) => {
+		const anlamSatirlari = (m.anlamlarListe ?? []).map((a) => {
+			const ozellik = (a.ozelliklerListe ?? []).map((o) => o.kisa_adi).filter(Boolean).join(", ");
+			const anlam = tirnakDuzelt(stripHtml(a.anlam));
+			const ornek = (a.orneklerListe ?? [])
+				.map((o) => {
+					const yazar = (o.yazar ?? []).map((y) => y.kisa_adi).filter(Boolean).join(", ");
+					return `  - Örnek: "${stripHtml(o.ornek)}"${yazar ? ` (${yazar})` : ""}`;
+				})
+				.join("\n");
+			return `${ozellik ? `(${ozellik}) ` : ""}${anlam}${ornek ? `\n${ornek}` : ""}`;
+		});
+		const anlamlar = tekille(anlamSatirlari).map((s, i) => `${i + 1}. ${s}`);
+		const satirlar = [`### ${m.lisan ? `${m.lisan} ` : ""}${m.madde ?? ""}`, anlamlar.join("\n")];
+		if (m.birlesikler) satirlar.push(`Birleşikler: ${m.birlesikler}`);
+		if (m.atasozu?.length) satirlar.push(`Atasözü/deyim: ${m.atasozu.map((a) => a.madde).filter(Boolean).join("; ")}`);
+		return satirlar.filter(Boolean).join("\n");
+	});
+	return tekille(bloklar).join("\n\n");
 }
 
 async function gtsAra(kelime: string): Promise<string> {
