@@ -19,6 +19,12 @@ node skills/tdk-sozluk/scripts/tdk.mjs --sozluk=bilim-sanat --json -- "göz"
 
 `--json` sürüm 2'de yapılandırılmış sorgu durumlarını verir: `gts.durum` için `bulundu`, `sonuc_yok` veya `hata`; `ozel.durum` için `tarayici_gerekli`. Seçilmemiş kaynak `null`, başarılı GTS yanıtının gövdesi `gts.veri` içindedir. Çıkış kodu: **0** işlenen istek (tarayıcı gerekli olabilir), **1** geçersiz argüman, **2** GTS sorgu hatası (varsa tarayıcı bağlantısı yine verilir).
 
+### Hermes'te hızlı kontrol
+
+[Hermes'in beceri belgelerine](https://hermesagent.com/docs/user-guide/features/skills) göre beceriyi depo dışında da kullanmak için `skills/tdk-sozluk/` klasörünü **kullandığın Hermes profilinin** beceri dizinine kopyala. Varsayılan profilde hedef `~/.hermes/skills/tdk-sozluk/`; adlandırılmış profilde o profilin dizinini kullan. Depoyu klonlamak tek başına kurulum değildir.
+
+Depo dışında yeni bir Hermes oturumu aç. `/tdk-sozluk Aksel isminin anlamı ne?` ile becerinin yüklendiğini ve Kişi Adları kartına gittiğini (tarayıcı yoksa bunu açıkça söylediğini) kontrol et. Ardından `/tdk-sozluk elma için betikle Güncel Türkçe Sözlük'e bak` diyerek betiğin kurulu beceri klasöründen bulunduğunu kontrol et.
+
 ## Test
 
 ```bash
