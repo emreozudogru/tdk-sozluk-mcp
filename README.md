@@ -1,36 +1,93 @@
 # tdk-sozluk
 
-Türk Dil Kurumu sözlükleri için **ajan becerisi**. Kurulacak parça [`skills/tdk-sozluk/`](skills/tdk-sozluk/); MCP, hesap, API anahtarı ve sunucu dağıtımı gerekmez.
+Türk Dil Kurumu sözlüklerinde kelime, kişi adı ve terim aramak için bir **Agent Skill**.
+Depo, bir ajanın (Claude, Hermes, OpenBot, Mirza, Muse vb.) doğrudan kullanabileceği bir beceri
+klasörü ve tek dosyalık bir Node betiği içerir. Kurulum, hesap, API anahtarı veya sunucu dağıtımı
+gerekmez.
+
+Tek istisna: Node 18+ ve internete erişen bir ortam (betik `https://sozluk.gov.tr` ve
+`https://api.sozluk.gov.tr` adreslerine gider).
 
 ## Kurulum
 
-`skills/tdk-sozluk/` klasörünü, içeriğini koruyarak ajanın beceri dizinine kopyala ve gerekiyorsa becerileri yenile. Ajan beceri klasörlerini desteklemiyorsa, [SKILL.md](skills/tdk-sozluk/SKILL.md) dosyasını iş akışı olarak kullan. Doğrudan GTS sorgusu için Node 18+ gerekir; varsayılan akış tarayıcı açmaz.
+Depoyu klonla ya da beceri klasörünü ajanının beceri dizinine kopyala:
 
-- **Kişi adları ve diğer özel sözlükler:** Doğrudan erişim doğrulanmadığı için ajan varsayılan olarak yalnızca [Aksel gibi resmî bir kart bağlantısı](https://ozel.sozluk.gov.tr/kelime/aksel#kisi-ad-card) verir ve sonucu doğrulayamadığını söyler. Tarayıcı ancak kullanıcı isterse kullanılır.
-- **Güncel Türkçe Sözlük:** Betik sorguyu doğrudan yapar ve anlamları kaynak bağlantısıyla döndürür. İstek 8 saniyede zaman aşımına uğrar.
-
-```bash
-node skills/tdk-sozluk/scripts/tdk.mjs --sozluk=gts -- "elma"
-node skills/tdk-sozluk/scripts/tdk.mjs --sozluk=kisi-ad -- "Aksel"
-node skills/tdk-sozluk/scripts/tdk.mjs --sozluk=bilim-sanat --json -- "göz"
+```
+skills/tdk-sozluk/
+├── SKILL.md              # ad, açıklama, uçlar, yanıt biçimleri, davranış kuralları
+└── scripts/tdk.mjs       # Node 18+ ile çalışan tek dosya sorgu betiği
 ```
 
-`--sozluk=gts` yalnızca Güncel Türkçe Sözlük'e gider. Özel sözlük seçimi tek başına bağlantı üretir ve ağ isteği yapmaz. Seçim yoksa veya `--sozluk=tumu` ise betik GTS'yi sorgular ve özel sözlük bağlantısı üretir; özel sözlüğün tarayıcıda kontrolü ayrı bir adımdır. Özel sözlük seçimlerinin tam listesi geçersiz bir `--sozluk` değerinde gösterilir.
+Ajanın beceri klasörlerini okumuyorsa, depoyu göster ve kökteki `AGENTS.md` dosyasını okut:
+"depodaki `AGENTS.md` dosyasını oku ve talimatlarına uy". `AGENTS.md`, ajanı doğrudan betiğe yönlendirir.
 
-`--json` sürüm 2'de yapılandırılmış sorgu durumlarını verir: `gts.durum` için `bulundu`, `sonuc_yok` veya `hata`; `ozel.durum` için `tarayici_gerekli`. Seçilmemiş kaynak `null`, başarılı GTS yanıtının özgün gövdesi `gts.veri` içindedir. İsteğe bağlı yazar/örnek alanının okunamaması doğrulanmış anlamı silmez. Kişi adı için `ozel.kart_url` doğrudan Kişi Adları kartına götürür; bağlantı kendi başına kaydın varlığını kanıtlamaz. Çıkış kodu: **0** işlenen istek (tarayıcı gerekli olabilir), **1** geçersiz argüman, **2** GTS sorgu hatası (varsa tarayıcı bağlantısı yine verilir).
+## Kullanım
 
-### Hermes'te hızlı kontrol
+```bash
+node skills/tdk-sozluk/scripts/tdk.mjs --sozluk=kisi-ad -- Aksel      # isim: anlam + cinsiyet
+node skills/tdk-sozluk/scripts/tdk.mjs --sozluk=gts -- göz             # Güncel Türkçe Sözlük
+node skills/tdk-sozluk/scripts/tdk.mjs -- göz                          # tüm sözlüklerde kelime
+node skills/tdk-sozluk/scripts/tdk.mjs --sozluk=koken-bilgisi -- aksak
+node skills/tdk-sozluk/scripts/tdk.mjs --sozluk=bilim-sanat -- göz
+node skills/tdk-sozluk/scripts/tdk.mjs --json -- Aksel                 # ham veri
+```
 
-[Hermes'in beceri belgelerine](https://hermesagent.com/docs/user-guide/features/skills) göre beceriyi depo dışında da kullanmak için `skills/tdk-sozluk/` klasörünü **kullandığın Hermes profilinin** beceri dizinine kopyala. Varsayılan profilde hedef `~/.hermes/skills/tdk-sozluk/`; adlandırılmış profilde o profilin dizinini kullan. Depoyu klonlamak tek başına kurulum değildir.
+- `--sozluk=<uç>` tek bir sözlüğe bakar. Uçlar: `gts`, `tumu`, `kisi-ad`, `bilim-sanat`, `ads`,
+  `bati`, `ts`, `ds`, `yeni-derleme`, `etms`, `koken-bilgisi`, `osmanlica`, `lehceler`, `ls`,
+  `hts`, `ysk`, `antonym`. Verilmezse hepsine (`tumu`) bakar.
+- `--json` ham JSON döndürür; varsayılan çıktı Markdown'dır.
+- Çıktı, ajanın kullanıcıya olduğu gibi aktarabileceği biçimdedir: aynı sözlükte birebir tekrarlanan
+  anlam satırları tekilleştirilir, dengesiz tırnak gibi açık veri bozuklukları temizlenir.
+- Geçerli boş sonuç, erişim hatası (`HTTP 403/404/503` vb.), zaman aşımı, ağ hatası ve beklenmeyen
+  yanıt biçimi birbirinden ayrı raporlanır.
 
-Depo dışında yeni bir Hermes oturumu aç. `/tdk-sozluk Aksel isminin anlamı ne?` ile becerinin yüklendiğini ve tarayıcı açmadan Kişi Adları kartı bağlantısını verdiğini kontrol et. Ardından `/tdk-sozluk elma için betikle Güncel Türkçe Sözlük'e bak` diyerek betiğin kurulu beceri klasöründen bulunduğunu kontrol et.
+Örnek çıktı (`Aksel`):
 
-## Test
+```
+## Kişi Adları (1 sonuç)
+**Aksel** — Cinsiyet: Kadın ve erkek
+(T.) Sel gibi ak anlamında kullanılan bir ad.
+```
+
+## Neleri arar
+
+- **Güncel Türkçe Sözlük** — `https://sozluk.gov.tr/gts?ara=KELİME` (herkese açık, başlık istemez)
+- **Özel Amaçlı Sözlükler** — `https://api.sozluk.gov.tr/<uç>?ara=KELİME&searchType=web`
+  (Kişi Adları, Bilim ve Sanat Terimleri, Atasözleri ve Deyimler, Batı Kökenli Kelimeler, Tarama,
+  Derleme, Yeni Derleme, Eren Etimoloji, Köken Bilgisi, Osmanlı Türkçesi, Karşılaştırmalı Lehçeler,
+  TDK Lehçe ve Tarihî Sözlükler, Yabancı Sözcükler Kılavuzu, Zıt Anlamlılar)
+
+`ozel.sozluk.gov.tr` sayfası arama yaparken bu uçlara istek atar; uçlar tarayıcı dışından çağrıldığında
+403 döner. Betik, çalışan tarayıcı başlık kümesini (`Origin`, `Referer`, `Sec-Fetch-*`, masaüstü Chrome
+User-Agent) gönderir.
+
+## Cevap kuralları (ajan için kısa özet)
+
+1. Kişi adı → `kisi-ad`; genel kelime → `gts`; terim → `bilim-sanat`; ağız → `ds`/`yeni-derleme`;
+   etimoloji → `koken-bilgisi`/`etms`; atasözü-deyim → `ads`; Osmanlıca → `osmanlica`;
+   lehçe → `lehceler`/`ls`; tarihî → `hts`; Batı kökenli → `bati`; zıt anlam → `antonym`.
+   Emin değilsen hepsine bak.
+2. Anlamı kaynağıyla ver ("Kişi Adları Sözlüğü", "Bilim ve Sanat Terimleri – Ağaçişleri Terimleri
+   Sözlüğü, 1968" gibi).
+3. Birden çok sözlükte sonuç varsa hepsini ayrı başlıkla göster.
+4. Geçerli boş sonuç yoksa "TDK sözlüklerinde kayıtlı değil" de; erişim hatasını sonuç yok gibi
+   sunma ve anlam uydurma.
+
+Ayrıntılı kurallar, uçların alan adları ve köken kısaltmaları (`T.` Türkçe, `Ar.` Arapça,
+`Far.` Farsça...) `skills/tdk-sozluk/SKILL.md` ve `AGENTS.md` dosyalarında.
+
+## Testler
 
 ```bash
 node --test tests/tdk.test.mjs
 ```
 
-GitHub Actions, canlı TDK bağlantısına ihtiyaç duymayan sabit yanıtlarla test eder. Resmî özel sözlük sayfasındaki gerçek sonuç ayrı olarak tarayıcıda kontrol edilir.
+Çevrimdışı birim testleri canlı TDK bağlantısı gerektirmez ve `.github/workflows/check-api.yml`
+iş akışıyla çalıştırılır.
 
-`src/index.ts` ve Wrangler dosyaları eski, isteğe bağlı Worker taslağıdır. Beceri bunları yüklemez veya kullanmaz; bu taslak bu sürümün parçası olarak doğrulanmamıştır.
+## Notlar
+
+- Üyelik ya da API anahtarı yok. `api.sozluk.gov.tr` resmî, belgelenmiş bir TDK API'si değil,
+  `ozel.sozluk.gov.tr` sayfasının kullandığı iç uçtur; TDK değiştirirse bakım gerekebilir.
+- TDK verilerinin hakları Türk Dil Kurumu'na aittir; bu depo yalnızca herkese açık sayfanın
+  kullandığı uçları sarmalar.
