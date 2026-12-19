@@ -1,0 +1,80 @@
+---
+name: tdk-sozluk
+description: Türk Dil Kurumu sözlüklerinde kelime, isim ve terim anlamı arar (ozel.sozluk.gov.tr özel sözlükleri + Güncel Türkçe Sözlük). Bir kişi adının anlamı, bir kelimenin anlamı/kökeni/hangi sözlükte geçtiği, atasözü-deyim, yöresel ağız, Osmanlıca veya lehçe karşılığı sorulduğunda kullan.
+---
+
+# TDK Sözlük
+
+Türk Dil Kurumu'nun sözlüklerinde arama yapar. İki kaynak:
+
+- **Güncel Türkçe Sözlük** — `https://sozluk.gov.tr/gts?ara=KELİME` (herkese açık, başlık istemez)
+- **Özel Amaçlı Sözlükler** — `https://api.sozluk.gov.tr/<uç>?ara=KELİME&searchType=web`
+  (Kişi Adları, Bilim ve Sanat Terimleri, Atasözleri ve Deyimler, Batı Kökenli Kelimeler, Tarama, Derleme,
+  Yeni Derleme, Eren Etimoloji, Köken Bilgisi, Osmanlı Türkçesi, Karşılaştırmalı Lehçeler, TDK Lehçe ve
+  Tarihî Sözlükler, Yabancı Sözcükler Kılavuzu, Zıt Anlamlılar)
+
+## Önce şunu yap: isim mi, kelime mi?
+
+- Kişi adı soruluyorsa ("Aksel ne demek", "bu ismin anlamı ne") → `kisi-ad` ucu. Cinsiyet ve anlam döner.
+- Sıradan bir kelimeyse → Güncel Türkçe Sözlük; ağız/etimoloji/terim soruluyorsa ilgili özel sözlük.
+
+## Kullanım yolları (biri yeterli)
+
+**1) MCP sunucusu (varsa önerilir).** Bu depo bir Cloudflare Worker'dır; dağıtıldıysa uç noktası
+`https://<worker-adı>.<hesap>.workers.dev/mcp` olur ve iki araç sunar:
+
+- `tdk_gts_ara(kelime)`
+- `tdk_ozel_sozluk_ara(kelime, sozluk?, limit?)` — `sozluk` verilmezse hepsine bakar
+
+İstemci MCP destekliyorsa bu iki araç doğrudan çağrılır.
+
+**2) Bu depodaki betik (Node 18+, ağ erişimi olan her yerde).**
+
+```bash
+node scripts/tdk.mjs Aksel                  # isim + tüm sözlükler
+node scripts/tdk.mjs göz --sozluk=bilim-sanat
+node scripts/tdk.mjs aksak --json
+```
+
+**3) Doğrudan HTTP.** `curl` ile:
+
+```bash
+curl -sS "https://api.sozluk.gov.tr/kisi-ad?ara=Aksel&searchType=web" \
+  -H "Accept: */*" \
+  -H "Accept-Language: tr-TR,tr;q=0.9" \
+  -H "Origin: https://ozel.sozluk.gov.tr" \
+  -H "Referer: https://ozel.sozluk.gov.tr/" \
+  -H "Sec-Fetch-Dest: empty" \
+  -H "Sec-Fetch-Mode: cors" \
+  -H "Sec-Fetch-Site: cross-site" \
+  -H "User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
+```
+
+Önemli: `Origin`, `Referer` ve `Sec-Fetch-*` başlıkları olmadan bu API **403** döner
+("Bu API yalnızca yetkili web arayüzünden erişilebilir"). Başlık kümesi `.github/workflows/check-api.yml`
+ile GitHub Actions'ta doğrulandı.
+
+## Yanıt biçimleri
+
+| Uç | Alanlar |
+| --- | --- |
+| `kisi-ad` | `ad`, `cins` (1 kadın, 2 erkek, 3 belirtilmemiş), `anlamlar[].anlam`, `anlamlar[].koken` |
+| `bilim-sanat` | `sozcuk`, `anlam`, `sozluk_ad`, `ingiliz`/`fransiz`/`alman`/`latin`, `yaytar` |
+| `ads` | `sozum`, `anlami`, `turu2` (Atasözü/Deyim) |
+| `bati` | `sozcuk`, `kistdil`, `dilacik`, `anlam` |
+| `ts`, `ds`, `yeni-derleme` | `kelime`/`madde`/`madde_basi`, `anlam`, `cilt`, `sehir`, `derleme_yeri` |
+| `koken-bilgisi` | `word`, `meaning`, `etimology` (HTML) |
+| `lehceler` | `asil`, `turkce`, `azerice1…`, `kazakca1…`, `tatarca1…` vb. |
+| `ls`, `hts` | `madde`, `anlam`, `sozluk_ad`, `year` |
+| `ysk` | `kelime`, `koken`, `karsilik`, `anlam` |
+| `antonym` | `madde`, `zitAnlamlar[]` |
+
+Alanlardaki HTML (`<i>`, `<b>`, `<br>`) temizlenmeli. Sonuç yoksa uç `[]` döner, hata değil.
+
+## Yanıtlarken
+
+- Anlamı **kaynağıyla** ver: hangi sözlük, hangi madde.
+- Birden çok sözlükte sonuç varsa hepsini ayrı başlıkla göster; tek sözlük sonucunu diğerleri varken
+  tek doğru gibi sunma.
+- Kişi adlarında cinsiyet alanı "Belirtilmemiş" olabilir; bunu uydurma, olduğu gibi aktar.
+- Sonuç yoksa "TDK sözlüklerinde kayıtlı değil" de; anlam uydurma.

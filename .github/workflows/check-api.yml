@@ -47,3 +47,9 @@ jobs:
         run: |
           curl -sS -o /tmp/e.json -w "durum: %{http_code}\n" "https://sozluk.gov.tr/gts?ara=aksak"
           head -c 200 /tmp/e.json; echo
+      - name: 6) Depodaki betik (scripts/tdk.mjs)
+        run: |
+          node scripts/tdk.mjs Aksel | tee /tmp/skill.txt
+          grep -q "Sel gibi ak" /tmp/skill.txt && echo "isim anlamı geldi" || (echo "isim anlamı yok"; exit 1)
+          node scripts/tdk.mjs göz --sozluk=bilim-sanat | head -40
+          node scripts/tdk.mjs aksak --json | head -20
