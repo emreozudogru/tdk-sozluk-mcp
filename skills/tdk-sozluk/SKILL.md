@@ -63,7 +63,7 @@ ile GitHub Actions'ta doğrulandı.
 
 | Uç | Alanlar |
 | --- | --- |
-| `kisi-ad` | `ad`, `cins` (1 kadın, 2 erkek, 3 belirtilmemiş), `anlamlar[].anlam`, `anlamlar[].koken` |
+| `kisi-ad` | `ad`, `cins` (1 kadın, 2 erkek, 3 belirtilmemiş), `anlamlar[].anlam`, `anlamlar[].koken` (köken dili: **T.** = Türkçe, **Ar.** = Arapça, **Far.** = Farsça vb.) |
 | `bilim-sanat` | `sozcuk`, `anlam`, `sozluk_ad`, `ingiliz`/`fransiz`/`alman`/`latin`, `yaytar` |
 | `ads` | `sozum`, `anlami`, `turu2` (Atasözü/Deyim) |
 | `bati` | `sozcuk`, `kistdil`, `dilacik`, `anlam` |
@@ -75,6 +75,22 @@ ile GitHub Actions'ta doğrulandı.
 | `antonym` | `madde`, `zitAnlamlar[]` |
 
 Alanlardaki HTML (`<i>`, `<b>`, `<br>`) temizlenmeli. Sonuç yoksa uç `[]` döner, hata değil.
+
+### Köken kısaltmaları
+
+TDK'nın kendi listesi `https://tdk.gov.tr/icerik/yazim-kurallari/kisaltmalar-dizini/` sayfasındaki
+`Kısaltmalar_Dizini.pdf` dosyasındadır (2019). Sözlük yanıtlarında geçen başlıca kısaltmalar:
+
+| Kısaltma | Anlamı | | Kısaltma | Anlamı |
+| --- | --- | --- | --- | --- |
+| T. | Türkçe | | İng. | İngilizce |
+| Ar. | Arapça | | Alm. | Almanca |
+| Far. | Farsça | | Fr. | Fransızca |
+| İbr. | İbranice | | Yun. | Yunanca |
+| Lat. | Latince | | Moğ. | Moğolca |
+| Rus. | Rusça | | İsp. | İspanyolca |
+
+`bk.` = bakınız (başka maddeye gönderir, ör. Mehmet → "bk. Muhammet").
 
 ## Yanıtlarken
 
