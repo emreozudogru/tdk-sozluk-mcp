@@ -49,23 +49,30 @@ function tekille(liste) {
 	return sonuc;
 }
 
+// İsteğe bağlı örnek/yazar listesi eksik olsa bile doğrulanmış anlamı kaybetme.
+const liste = value => Array.isArray(value) ? value : [];
+
 function gtsBicim(maddeler) {
-	const bloklar = maddeler.map((m) => {
-		const anlamSatirlari = (m.anlamlarListe ?? []).map((a) => {
-			const ozellik = (a.ozelliklerListe ?? []).map((o) => o.kisa_adi).filter(Boolean).join(", ");
-			const ornek = (a.orneklerListe ?? [])
-				.map((o) => {
-					const yazar = (o.yazar ?? []).map((y) => y.kisa_adi).filter(Boolean).join(", ");
-					return `  - Örnek: "${strip(o.ornek)}"${yazar ? ` (${yazar})` : ""}`;
-				})
-				.join("\n");
+	const bloklar = maddeler.map(m => {
+		const anlamSatirlari = m.anlamlarListe.map(a => {
+			const ozellik = liste(a.ozelliklerListe).map(o => strip(o?.kisa_adi)).filter(Boolean).join(", ");
+			const ornek = liste(a.orneklerListe).flatMap(o => {
+				const metin = strip(o?.ornek);
+				if (!metin) return [];
+				const yazar = liste(o.yazar).map(y => strip(y?.kisa_adi)).filter(Boolean).join(", ");
+				return [`  - Örnek: "${metin}"${yazar ? ` (${yazar})` : ""}`];
+			}).join("\n");
 			return `${ozellik ? `(${ozellik}) ` : ""}${strip(a.anlam)}${ornek ? `\n${ornek}` : ""}`;
 		});
 		const anlamlar = tekille(anlamSatirlari).map((s, i) => `${i + 1}. ${s}`);
-		const satirlar = [`### ${m.lisan ? `${m.lisan} ` : ""}${m.madde ?? ""}`, anlamlar.join("\n")];
-		if (m.birlesikler) satirlar.push(`Birleşikler: ${m.birlesikler}`);
-		if (m.atasozu?.length) satirlar.push(`Atasözü/deyim: ${m.atasozu.map((a) => a.madde).filter(Boolean).join("; ")}`);
-		return satirlar.filter(Boolean).join("\n");
+		// GTS'nin "kac" alanı aynı yazılışa sahip ayrı maddeleri ayırır; 0 tek maddedir.
+		const sira = /^\d+$/.test(String(m.kac)) && Number(m.kac) > 0 ? ` (${m.kac})` : "";
+		const baslik = `### ${[strip(m.lisan), strip(m.madde)].filter(Boolean).join(" ")}${sira}`;
+		const satirlar = [baslik, anlamlar.join("\n")];
+		if (strip(m.birlesikler)) satirlar.push(`Birleşikler: ${strip(m.birlesikler)}`);
+		const deyimler = liste(m.atasozu).map(a => strip(a?.madde)).filter(Boolean);
+		if (deyimler.length) satirlar.push(`Atasözü/deyim: ${deyimler.join("; ")}`);
+		return satirlar.join("\n");
 	});
 	return tekille(bloklar).join("\n\n");
 }
@@ -102,15 +109,14 @@ function ozelSayfa(kelime, sozluk) {
 		durum: "tarayici_gerekli",
 		kaynak: sozluk === "tumu" ? "TDK Özel Amaçlı Sözlükler" : SOZLUKLER[sozluk],
 		url,
+		...(sozluk === "kisi-ad" && url !== OZEL_SITE ? { kart_url: url + "#kisi-ad-card" } : {}),
 	};
 }
 
 function isGtsHit(m) {
 	return m && typeof m.madde === "string" && m.madde.trim() &&
 		Array.isArray(m.anlamlarListe) && m.anlamlarListe.length > 0 &&
-		m.anlamlarListe.every(a => a && typeof a.anlam === "string" && a.anlam.trim() &&
-			(a.ozelliklerListe == null || Array.isArray(a.ozelliklerListe)) &&
-			(a.orneklerListe == null || Array.isArray(a.orneklerListe)));
+		m.anlamlarListe.every(a => a && strip(a.anlam));
 }
 
 async function gtsSorgula(kelime, fetchImpl, timeoutMs) {
@@ -149,21 +155,13 @@ export async function run(args, { fetchImpl = globalThis.fetch, timeoutMs = TIME
 	if (sozluk === "gts" || sozluk === "tumu") {
 		sonuc.gts = await gtsSorgula(kelime, fetchImpl, timeoutMs);
 	}
-	let gtsMetin;
-	if (sonuc.gts?.durum === "bulundu") {
-		try { gtsMetin = gtsBicim(sonuc.gts.veri); }
-		catch {
-			const { kaynak, url } = sonuc.gts;
-			sonuc.gts = { durum: "hata", kaynak, url, neden: "bicim" };
-		}
-	}
 	const code = sonuc.gts?.durum === "hata" ? 2 : 0;
 	if (json) return { code, stdout: JSON.stringify(sonuc, null, 2) };
 
 	const parcalar = ["# TDK: " + inline(kelime)];
 	if (sonuc.gts) {
 		const { durum, kaynak, url, neden, http } = sonuc.gts;
-		const ozet = durum === "bulundu" ? gtsMetin : durum === "sonuc_yok"
+		const ozet = durum === "bulundu" ? gtsBicim(sonuc.gts.veri) : durum === "sonuc_yok"
 			? "Bu sözlükte sonuç bulunamadı."
 			: "Sorgu doğrulanamadı (" + ({
 				http: "HTTP " + http, zaman_asimi: "zaman aşımı", ag: "ağ hatası", bicim: "beklenmeyen yanıt",
@@ -171,9 +169,9 @@ export async function run(args, { fetchImpl = globalThis.fetch, timeoutMs = TIME
 		parcalar.push("## " + kaynak + "\n" + ozet + "\n\n[TDK kaynağı](" + url + ")");
 	}
 	if (sonuc.ozel) {
-		const { kaynak, url } = sonuc.ozel;
+		const { kaynak, url, kart_url } = sonuc.ozel;
 		parcalar.push("## " + kaynak + "\nBu kaynak henüz sorgulanmadı. Sonucu [resmî TDK sayfasında](" +
-			url.replace(/[()]/g, c => c === "(" ? "%28" : "%29") + ") tarayıcıyla doğrula.");
+			(kart_url ?? url).replace(/[()]/g, c => c === "(" ? "%28" : "%29") + ") tarayıcıyla doğrula.");
 	}
 	return { code, stdout: parcalar.join("\n\n") };
 }

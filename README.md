@@ -17,7 +17,7 @@ node skills/tdk-sozluk/scripts/tdk.mjs --sozluk=bilim-sanat --json -- "göz"
 
 `--sozluk=gts` yalnızca Güncel Türkçe Sözlük'e gider. Özel sözlük seçimi tek başına bağlantı üretir ve ağ isteği yapmaz. Seçim yoksa veya `--sozluk=tumu` ise betik GTS'yi sorgular ve özel sözlük bağlantısı üretir; özel sözlüğün tarayıcıda kontrolü ayrı bir adımdır. Özel sözlük seçimlerinin tam listesi geçersiz bir `--sozluk` değerinde gösterilir.
 
-`--json` sürüm 2'de yapılandırılmış sorgu durumlarını verir: `gts.durum` için `bulundu`, `sonuc_yok` veya `hata`; `ozel.durum` için `tarayici_gerekli`. Seçilmemiş kaynak `null`, başarılı GTS yanıtının gövdesi `gts.veri` içindedir. Çıkış kodu: **0** işlenen istek (tarayıcı gerekli olabilir), **1** geçersiz argüman, **2** GTS sorgu hatası (varsa tarayıcı bağlantısı yine verilir).
+`--json` sürüm 2'de yapılandırılmış sorgu durumlarını verir: `gts.durum` için `bulundu`, `sonuc_yok` veya `hata`; `ozel.durum` için `tarayici_gerekli`. Seçilmemiş kaynak `null`, başarılı GTS yanıtının özgün gövdesi `gts.veri` içindedir. İsteğe bağlı yazar/örnek alanının okunamaması doğrulanmış anlamı silmez. Kişi adı için `ozel.kart_url` doğrudan Kişi Adları kartına götürür; bağlantı kendi başına kaydın varlığını kanıtlamaz. Çıkış kodu: **0** işlenen istek (tarayıcı gerekli olabilir), **1** geçersiz argüman, **2** GTS sorgu hatası (varsa tarayıcı bağlantısı yine verilir).
 
 ### Hermes'te hızlı kontrol
 

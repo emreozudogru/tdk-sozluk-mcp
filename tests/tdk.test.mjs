@@ -104,3 +104,37 @@ test("Gerçek CLI, ağsız kişi adı modu ve çıkış kodu", () => {
 	assert.equal(JSON.parse(ok.stdout).ozel.url, "https://ozel.sozluk.gov.tr/kelime/aksel");
 	assert.equal(spawnSync(process.execPath, [cli, "--sozluk="], {encoding:"utf8"}).status, 1);
 });
+
+test("Eksik örnek/yazar üstverisi geçerli maddeyi veya özgün JSON’u silmez", async () => {
+	const kayit = [{ madde: "yüz", kac: "1", anlamlarListe: [
+		{ anlam: "Birinci anlam.", ozelliklerListe: [null], orneklerListe: [null, { ornek: "Örnek.", yazar: "?" }] },
+		{ anlam: "İkinci anlam.", orneklerListe: "?" },
+	], atasozu: { listesiYok: true } }];
+	const raw = await run(["--sozluk=gts", "--json", "yüz"], { fetchImpl: reply(kayit) });
+	assert.equal(raw.code, 0);
+	assert.deepEqual(dataOf(raw).gts.veri, kayit);
+	const md = await run(["--sozluk=gts", "yüz"], { fetchImpl: reply(kayit) });
+	assert.equal(md.code, 0);
+	assert.match(md.stdout, /Birinci anlam\./);
+	assert.match(md.stdout, /İkinci anlam\./);
+	assert.match(md.stdout, /Örnek: "Örnek\."/);
+	assert.doesNotMatch(md.stdout, /null|undefined|\[object Object\]/);
+});
+
+test("Aynı yazılıştaki ayrı GTS maddeleri numarasıyla korunur", async () => {
+	const kayit = ["1", "2"].map(kac => ({ madde: "yüz", kac, anlamlarListe: [{ anlam: "Ortak metin." }] }));
+	const md = await run(["--sozluk=gts", "yüz"], { fetchImpl: reply(kayit) });
+	assert.match(md.stdout, /### yüz \(1\)/);
+	assert.match(md.stdout, /### yüz \(2\)/);
+	assert.equal((md.stdout.match(/Ortak metin/g) ?? []).length, 2);
+});
+
+test("Kişi adı bağlantısı doğrudan resmî karta gider ama sonucu doğrulanmış saymaz", async () => {
+	const args = ["--sozluk=kisi-ad", "IŞIK"];
+	const raw = dataOf(await run(["--json", ...args], { fetchImpl: noFetch }));
+	assert.equal(raw.ozel.kart_url, "https://ozel.sozluk.gov.tr/kelime/%C4%B1%C5%9F%C4%B1k#kisi-ad-card");
+	assert.equal(raw.ozel.durum, "tarayici_gerekli");
+	assert.equal(raw.ozel.url + "#kisi-ad-card", raw.ozel.kart_url);
+	const md = await run(args, { fetchImpl: noFetch });
+	assert.match(md.stdout, /#kisi-ad-card\)/);
+});
