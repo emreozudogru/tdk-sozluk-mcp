@@ -45,6 +45,21 @@ const BASLIKLAR = {
 
 const CINSIYET = { 1: "Kadın", 2: "Erkek", 3: "Belirtilmemiş" };
 
+// Kişi Adları kaydında cinsiyet, üst alan `cins`'e (çok cinsli adlarda 3 = belirtilmemiş)
+// değil anlam satırlarının `cins` değerine bakılarak bulunur: aynı ad kadın (1) ve erkek (2)
+// için ayrı satırlarla gelebilir; ikisi birlikteyse "Kadın ve erkek". Satırlarda bilgi yoksa
+// üst alan `cins`'e düşülür.
+function kisiCinsiyet(ustCins, anlamlar) {
+	const cinsler = new Set();
+	for (const an of anlamlar) {
+		const c = txt(an && an.cins);
+		if (c === "1" || c === "2") cinsler.add(c);
+	}
+	if (cinsler.has("1") && cinsler.has("2")) return "Kadın ve erkek";
+	if (cinsler.size === 1) return CINSIYET[[...cinsler][0]];
+	return CINSIYET[ustCins] ?? ustCins;
+}
+
 function strip(value) {
 	if (typeof value !== "string") return "";
 	return value
@@ -89,7 +104,8 @@ const BICIM = {
 		const satirlar = tekille(
 			(k.anlamlar ?? []).map((a) => `${a.koken ? `(${txt(a.koken)}) ` : ""}${tirnakDuzelt(txt(a.anlam))}`),
 		);
-		return `**${txt(k.ad)}** — Cinsiyet: ${CINSIYET[k.cins] ?? txt(k.cins)}\n${satirlar.join("\n")}`;
+		const cinsiyet = kisiCinsiyet(txt(k.cins), k.anlamlar ?? []);
+		return `**${txt(k.ad)}** — Cinsiyet: ${cinsiyet}\n${satirlar.join("\n")}`;
 	},
 	"bilim-sanat": (k) => {
 		const satir = [`**${txt(k.sozcuk)}**: ${tirnakDuzelt(strip(k.anlam))}`];

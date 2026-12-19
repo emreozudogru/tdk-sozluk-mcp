@@ -58,6 +58,8 @@ Bu başlıklar zorunlu: `Origin`/`Referer`/`Sec-Fetch-*` olmadan API 403 döner
 4. **HTML temizle**: alanlarda `<i>`, `<b>`, `<br>` olabilir.
 5. **Uydurma yok.** Sonuç yoksa "TDK sözlüklerinde kayıtlı değil" de.
 6. Cinsiyet alanı `1` kadın, `2` erkek, `3` belirtilmemiş; "Belirtilmemiş"i tahminle doldurma.
+   Çıktıda cinsiyet, anlam satırlarının `cins` değerinden türetilir: kadın ve erkek satırları birlikteyse
+   **"Kadın ve erkek"** yazar (ör. Aksel), tek satırsa o cinsiyet yazar (ör. Alp → Erkek, Atlas → Kadın).
 7. Köken kısaltmalarını aç: **T.** Türkçe, **Ar.** Arapça, **Far.** Farsça, **İbr.** İbranice, **Yun.** Yunanca,
    **Lat.** Latince, **İng.** İngilizce, **Fr.** Fransızca, **Alm.** Almanca, **Moğ.** Moğolca, **Rus.** Rusça.
    Tam liste TDK'nın kendi [Kısaltmalar Dizini](https://tdk.gov.tr/icerik/yazim-kurallari/kisaltmalar-dizini/)
@@ -73,7 +75,7 @@ node skills/tdk-sozluk/scripts/tdk.mjs Aksel --sozluk=kisi-ad
 
 Cevap:
 
-> **Aksel** — Kişi Adları Sözlüğü: "Sel gibi ak" anlamında kullanılan bir ad. Cinsiyet: Belirtilmemiş.
+> **Aksel** — Kişi Adları Sözlüğü: "Sel gibi ak" anlamında kullanılan bir ad. Cinsiyet: Kadın ve erkek.
 
 ## Diğer dosyalar
 

@@ -78,6 +78,21 @@ const CINSIYET: Record<string, string> = {
 	"3": "Belirtilmemiş",
 };
 
+// Kişi Adları kaydında cinsiyet, üst alan `cins`'e (çok cinsli adlarda 3 = belirtilmemiş)
+// değil anlam satırlarının `cins` değerine bakılarak bulunur: aynı ad kadın (1) ve erkek (2)
+// için ayrı satırlarla gelebilir; ikisi birlikteyse "Kadın ve erkek". Satırlarda bilgi yoksa
+// üst alan `cins`'e düşülür.
+function kisiCinsiyet(ustCins: string, anlamlar: Record<string, Json>[]): string {
+	const cinsler = new Set<string>();
+	for (const an of anlamlar) {
+		const c = toStr(an.cins);
+		if (c === "1" || c === "2") cinsler.add(c);
+	}
+	if (cinsler.has("1") && cinsler.has("2")) return "Kadın ve erkek";
+	if (cinsler.size === 1) return CINSIYET[[...cinsler][0]];
+	return CINSIYET[ustCins] ?? ustCins;
+}
+
 // Her uç için tek bir kaydı kısa metne çeviren biçimlendiriciler.
 const BICIMLENDIRICILER: Record<OzelUc, (k: Record<string, Json>) => string> = {
 	"kisi-ad": (k) => {
@@ -89,7 +104,8 @@ const BICIMLENDIRICILER: Record<OzelUc, (k: Record<string, Json>) => string> = {
 				return `${kok}${tirnakDuzelt(toStr(an.anlam))}`;
 			}),
 		);
-		return `**${toStr(k.ad)}** — Cinsiyet: ${CINSIYET[toStr(k.cins)] ?? toStr(k.cins)}\n${satirlar.join("\n")}`;
+		const cinsiyet = kisiCinsiyet(toStr(k.cins), anlamlar as Record<string, Json>[]);
+		return `**${toStr(k.ad)}** — Cinsiyet: ${cinsiyet}\n${satirlar.join("\n")}`;
 	},
 	"bilim-sanat": (k) => {
 		const satir = [`**${toStr(k.sozcuk)}**: ${tirnakDuzelt(stripHtml(k.anlam))}`];

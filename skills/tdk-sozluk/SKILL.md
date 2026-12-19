@@ -63,7 +63,7 @@ ile GitHub Actions'ta doğrulandı.
 
 | Uç | Alanlar |
 | --- | --- |
-| `kisi-ad` | `ad`, `cins` (1 kadın, 2 erkek, 3 belirtilmemiş), `anlamlar[].anlam`, `anlamlar[].koken` (köken dili: **T.** = Türkçe, **Ar.** = Arapça, **Far.** = Farsça vb.) |
+| `kisi-ad` | `ad`, `anlamlar[].cins` (1 kadın, 2 erkek; çıktıda ikisi birlikteyse "Kadın ve erkek"), `cins` (üst alan; çok cinsli adda 3 = belirtilmemiş), `anlamlar[].anlam`, `anlamlar[].koken` (köken dili: **T.** = Türkçe, **Ar.** = Arapça, **Far.** = Farsça vb.) |
 | `bilim-sanat` | `sozcuk`, `anlam`, `sozluk_ad`, `ingiliz`/`fransiz`/`alman`/`latin`, `yaytar` |
 | `ads` | `sozum`, `anlami`, `turu2` (Atasözü/Deyim) |
 | `bati` | `sozcuk`, `kistdil`, `dilacik`, `anlam` |
@@ -97,5 +97,6 @@ TDK'nın kendi listesi `https://tdk.gov.tr/icerik/yazim-kurallari/kisaltmalar-di
 - Anlamı **kaynağıyla** ver: hangi sözlük, hangi madde.
 - Birden çok sözlükte sonuç varsa hepsini ayrı başlıkla göster; tek sözlük sonucunu diğerleri varken
   tek doğru gibi sunma.
-- Kişi adlarında cinsiyet alanı "Belirtilmemiş" olabilir; bunu uydurma, olduğu gibi aktar.
+- Kişi adlarında cinsiyet anlam satırlarından türetilir; kadın ve erkek satırları birlikteyse "Kadın ve
+  erkek" yazılır, uydurma yapılmaz. Yalnızca hiçbir satırda bilgi yoksa "Belirtilmemiş" görünür.
 - Sonuç yoksa "TDK sözlüklerinde kayıtlı değil" de; anlam uydurma.

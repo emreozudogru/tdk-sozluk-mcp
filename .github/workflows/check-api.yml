@@ -55,6 +55,8 @@ jobs:
           test "$(grep -c "Sel gibi ak" /tmp/aksel.txt)" = "1"
           grep -Fq "Sel gibi ak anlamında kullanılan bir ad." /tmp/aksel.txt
           ! grep -Fq 'gibi ak"' /tmp/aksel.txt
+          # Kadın (1) ve erkek (2) satırları birlikteyse cinsiyet "Kadın ve erkek" olmalı.
+          grep -Fq "**Aksel** — Cinsiyet: Kadın ve erkek" /tmp/aksel.txt
           # --json ham veriye dokunmamalı: iki kayıt ve tırnak hâlâ orada.
           node skills/tdk-sozluk/scripts/tdk.mjs Aksel --json > /tmp/aksel.json
           test "$(grep -c "Sel gibi ak" /tmp/aksel.json)" = "2"
@@ -62,5 +64,10 @@ jobs:
           node skills/tdk-sozluk/scripts/tdk.mjs Göktuğ | tee /tmp/goktug.txt
           grep -Fq "Savaşmayı seven kimse." /tmp/goktug.txt
           test "$(grep -c "Savaşmayı seven kimse." /tmp/goktug.txt)" = "1"
+          grep -Fq "**Göktuğ** — Cinsiyet: Erkek" /tmp/goktug.txt
           node skills/tdk-sozluk/scripts/tdk.mjs Alp | tee /tmp/alp.txt
           grep -Fq "Yiğit, kahraman, cesur, bahadır kimse." /tmp/alp.txt
+          grep -Fq "**Alp** — Cinsiyet: Erkek" /tmp/alp.txt
+          node skills/tdk-sozluk/scripts/tdk.mjs Atlas | tee /tmp/atlas.txt
+          grep -Fq "**Atlas** — Cinsiyet: Kadın" /tmp/atlas.txt
+          grep -Fq "Yüzü parlak, sık dokunmuş bir tür ipekli kumaş." /tmp/atlas.txt
