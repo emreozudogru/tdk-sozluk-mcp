@@ -11,9 +11,11 @@ Türk Dil Kurumu sözlükleri için uzak (remote) bir MCP sunucusu. Cloudflare W
 
 ## Beceri (Agent Skill) — MCP olmadan kullanım
 
-MCP desteklemeyen ajanlar için depo bir [Agent Skill](https://agentskills.io/specification) de içerir:
+MCP desteklemeyen ajanlar için depo bir [Agent Skill](https://agentskills.io/specification) ve
+kök dizinde bir `AGENTS.md` de içerir:
 
 ```
+AGENTS.md                 # depoyu okuyan ajana: hangi yolu kullan, nasıl cevap ver
 skills/tdk-sozluk/
 ├── SKILL.md              # ad, açıklama, uçlar, yanıt biçimleri, davranış kuralları
 └── scripts/tdk.mjs       # Node 18+ ile çalışan tek dosya sorgu betiği
@@ -21,10 +23,9 @@ skills/tdk-sozluk/
 
 - Beceri, MCP sunucusu dağıtılmamış olsa da çalışır: betik doğrudan TDK uçlarına gider.
 - MCP dağıtılmışsa `SKILL.md` ajanı önce MCP araçlarını kullanmaya yönlendirir.
-- Devreye alma yolları: beceri klasörünü ajanınızın skill dizinine kopyala; Claude Code'da bu depoyu
-  plugin market olarak ekle; ya da sistem istemine "depodaki `skills/tdk-sozluk/SKILL.md` dosyasını oku
-  ve talimatlarına uy" yaz. Hermes, OpenBot, Mirza gibi ajanlarda depoyu araç olarak gösterip bu dosyayı
-  okutmak aynı etkiyi verir.
+- `AGENTS.md`, Hermes / OpenBot / Mirza / Muse gibi "depoyu göster, ne yapacağını oku" mantığıyla
+  çalışan ajanlar içindir: depoyu gösterdiğinde bu dosyayı okur ve isim/kelime anlamı sorusunda
+  betiği ya da doğrudan HTTP'yi kullanır. Hiçbir kurulum gerekmez.
 
 ```bash
 node skills/tdk-sozluk/scripts/tdk.mjs Aksel            # ismin anlamı + cinsiyeti
