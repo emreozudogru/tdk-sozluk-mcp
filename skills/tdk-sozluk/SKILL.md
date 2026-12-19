@@ -1,7 +1,7 @@
 ---
 name: tdk-sozluk
 description: Türk Dil Kurumu sözlüklerinde kelime, isim ve terim anlamı arar (ozel.sozluk.gov.tr özel sözlükleri + Güncel Türkçe Sözlük). Bir kişi adının anlamı, bir kelimenin anlamı/kökeni/hangi sözlükte geçtiği, atasözü-deyim, yöresel ağız, Osmanlıca veya lehçe karşılığı sorulduğunda kullan.
-compatibility: Node 18+ veya curl ile internete erişim gerekir. MCP destekleniyorsa dağıtılmış Worker ucu kullanılabilir.
+compatibility: Node 18+ veya curl ile internete erişim gerekir.
 metadata:
   author: emreozudogru
   version: "1.0"
@@ -22,17 +22,9 @@ Türk Dil Kurumu'nun sözlüklerinde arama yapar. İki kaynak:
 - Kişi adı soruluyorsa ("Aksel ne demek", "bu ismin anlamı ne") → `kisi-ad` ucu. Cinsiyet ve anlam döner.
 - Sıradan bir kelimeyse → Güncel Türkçe Sözlük; ağız/etimoloji/terim soruluyorsa ilgili özel sözlük.
 
-## Kullanım yolları (biri yeterli)
+## Kullanım
 
-**1) MCP sunucusu (varsa önerilir).** Bu depo bir Cloudflare Worker'dır; dağıtıldıysa uç noktası
-`https://<worker-adı>.<hesap>.workers.dev/mcp` olur ve iki araç sunar:
-
-- `tdk_gts_ara(kelime)`
-- `tdk_ozel_sozluk_ara(kelime, sozluk?, limit?)` — `sozluk` verilmezse hepsine bakar
-
-İstemci MCP destekliyorsa bu iki araç doğrudan çağrılır.
-
-**2) Bu becerideki betik (Node 18+, ağ erişimi olan her yerde).**
+**1) Bu becerideki betik (birincil yol, Node 18+ ve ağ erişimi olan her yerde).**
 
 ```bash
 node scripts/tdk.mjs Aksel                          # isim + tüm sözlükler
@@ -41,8 +33,9 @@ node scripts/tdk.mjs aksak --json
 ```
 
 Betik aynı dizindedir (`scripts/tdk.mjs`); çıktı Markdown'dır, `--json` ham veriyi verir.
+Depo kökünden çalıştırılacaksa yol `node skills/tdk-sozluk/scripts/tdk.mjs KELİME` olur.
 
-**3) Doğrudan HTTP.** `curl` ile:
+**2) Doğrudan HTTP (betik çalıştırılamıyorsa).** `curl` ile:
 ```bash
 curl -sS "https://api.sozluk.gov.tr/kisi-ad?ara=Aksel&searchType=web" \
   -H "Accept: */*" \

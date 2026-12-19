@@ -1,24 +1,14 @@
 # AGENTS.md
 
-Bu depo Türk Dil Kurumu sözlüklerini sorgulamak için iki şey içerir: bir MCP sunucusu ve
-MCP olmadan kullanılabilen bir beceri. Bu dosya, depoyu okuyan bir ajana ne yapacağını söyler.
+Bu depo Türk Dil Kurumu sözlüklerini sorgulamak için bir **Agent Skill** içerir
+(`skills/tdk-sozluk/`). Bu dosya, depoyu okuyan bir ajana ne yapacağını söyler.
 
 ## Görev: kelime veya isim anlamı sormak
 
 Kullanıcı bir kelimenin, bir kişi adının ya da bir terimin anlamını sorduğunda **hafızandan
-cevap verme**; aşağıdaki yollardan biriyle TDK'dan getir.
+cevap verme**; aşağıdaki yolla TDK'dan getir.
 
-### Yol 1 — MCP araçları (istemcide MCP desteği varsa)
-
-Bu depo Cloudflare Workers üzerinde dağıtılabilen bir MCP sunucusudur. Dağıtılmışsa uç noktası
-`https://<worker>.<hesap>.workers.dev/mcp` olur; araçlar:
-
-- `tdk_gts_ara(kelime)` — Güncel Türkçe Sözlük
-- `tdk_ozel_sozluk_ara(kelime, sozluk?, limit?)` — 15 özel sözlük; `sozluk` verilmezse hepsine bakar
-
-MCP destekleniyorsa bunları çağır, aşağıdakilere gerek yok.
-
-### Yol 2 — Betik (Node 18+ ve internet olan her ortamda)
+### Yol — Betik (birincil yol, Node 18+ ve internet olan her ortamda)
 
 ```bash
 node skills/tdk-sozluk/scripts/tdk.mjs Aksel
@@ -29,7 +19,7 @@ node skills/tdk-sozluk/scripts/tdk.mjs Aksel
 - `--json` ham veri verir
 - Çıktı Markdown'dır; olduğu gibi kullanıcıya aktarılabilir
 
-### Yol 3 — Doğrudan HTTP (betik çalıştırılamıyorsa)
+### Yedek — Doğrudan HTTP (betik çalıştırılamıyorsa)
 
 ```bash
 curl -sS "https://api.sozluk.gov.tr/kisi-ad?ara=Aksel&searchType=web" \
@@ -80,5 +70,5 @@ Cevap:
 ## Diğer dosyalar
 
 - `skills/tdk-sozluk/SKILL.md` — Agent Skill biçimindeki aynı talimatlar (frontmatter'lı)
-- `src/index.ts` — MCP sunucusu (Cloudflare Worker)
-- `README.md` — dağıtım ve kullanım
+- `README.md` — kurulum, kullanım ve depodaki diğer dosyalar
+- `src/index.ts` — aynı sorguları MCP aracı olarak sunan isteğe bağlı Worker taslağı; dağıtılmamıştır, birincil yol değildir
