@@ -1,73 +1,30 @@
-name: TDK API erişim kontrolü
+name: TDK becerisi çevrimdışı testleri
 
 on:
   push:
+    paths:
+      - 'skills/tdk-sozluk/**'
+      - 'tests/tdk.test.mjs'
+      - '.github/workflows/check-api.yml'
+  pull_request:
+    paths:
+      - 'skills/tdk-sozluk/**'
+      - 'tests/tdk.test.mjs'
+      - '.github/workflows/check-api.yml'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  probe:
+  skill:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [18, 22]
     steps:
       - uses: actions/checkout@v4
-      - name: 1) Başlıksız istek
-        run: |
-          curl -sS -D /tmp/h1.txt -o /tmp/a.json -w "durum: %{http_code}\n" "https://api.sozluk.gov.tr/kisi-ad?ara=Aksel&searchType=web"
-          grep -i '^server\|^cf-\|^x-' /tmp/h1.txt || true
-          head -c 300 /tmp/a.json; echo
-      - name: 2) Origin + Referer + UA
-        run: |
-          curl -sS -o /tmp/b.json -w "durum: %{http_code}\n" \
-            -H "Origin: https://ozel.sozluk.gov.tr" \
-            -H "Referer: https://ozel.sozluk.gov.tr/kelime/Aksel" \
-            -H "User-Agent: Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1" \
-            "https://api.sozluk.gov.tr/kisi-ad?ara=Aksel&searchType=web"
-          head -c 300 /tmp/b.json; echo
-      - name: 3) Tam tarayıcı başlıkları (Sec-Fetch vb.)
-        run: |
-          curl -sS -o /tmp/c.json -w "durum: %{http_code}\n" \
-            -H "Accept: */*" \
-            -H "Accept-Language: tr-TR,tr;q=0.9" \
-            -H "Origin: https://ozel.sozluk.gov.tr" \
-            -H "Referer: https://ozel.sozluk.gov.tr/" \
-            -H "Sec-Fetch-Dest: empty" \
-            -H "Sec-Fetch-Mode: cors" \
-            -H "Sec-Fetch-Site: cross-site" \
-            -H "User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36" \
-            "https://api.sozluk.gov.tr/kisi-ad?ara=Aksel&searchType=web"
-          head -c 300 /tmp/c.json; echo
-      - name: 4) Önce sayfa çerezleri alıp çerezle istek
-        run: |
-          curl -sS -c /tmp/cookies.txt -o /dev/null -w "sayfa: %{http_code}\n" "https://ozel.sozluk.gov.tr/kelime/Aksel"
-          cat /tmp/cookies.txt || true
-          curl -sS -b /tmp/cookies.txt -o /tmp/d.json -w "durum: %{http_code}\n" \
-            -H "Origin: https://ozel.sozluk.gov.tr" \
-            -H "Referer: https://ozel.sozluk.gov.tr/kelime/Aksel" \
-            "https://api.sozluk.gov.tr/kisi-ad?ara=Aksel&searchType=web"
-          head -c 300 /tmp/d.json; echo
-      - name: 5) Güncel Türkçe Sözlük (sozluk.gov.tr/gts)
-        run: |
-          curl -sS -o /tmp/e.json -w "durum: %{http_code}\n" "https://sozluk.gov.tr/gts?ara=aksak"
-          head -c 200 /tmp/e.json; echo
-      - name: 6) Becerideki betik (skills/tdk-sozluk/scripts/tdk.mjs)
-        run: |
-          node skills/tdk-sozluk/scripts/tdk.mjs Aksel | tee /tmp/aksel.txt
-          # Tekrar eden anlam satırı teke inmeli, sahipsiz tırnak kalkmalı.
-          test "$(grep -c "Sel gibi ak" /tmp/aksel.txt)" = "1"
-          grep -Fq "Sel gibi ak anlamında kullanılan bir ad." /tmp/aksel.txt
-          ! grep -Fq 'gibi ak"' /tmp/aksel.txt
-          # Kadın (1) ve erkek (2) satırları birlikteyse cinsiyet "Kadın ve erkek" olmalı.
-          grep -Fq "**Aksel** — Cinsiyet: Kadın ve erkek" /tmp/aksel.txt
-          # --json ham veriye dokunmamalı: iki kayıt ve tırnak hâlâ orada.
-          node skills/tdk-sozluk/scripts/tdk.mjs Aksel --json > /tmp/aksel.json
-          test "$(grep -c "Sel gibi ak" /tmp/aksel.json)" = "2"
-          grep -Fq 'Sel gibi ak\" anlamında' /tmp/aksel.json
-          node skills/tdk-sozluk/scripts/tdk.mjs Göktuğ | tee /tmp/goktug.txt
-          grep -Fq "Savaşmayı seven kimse." /tmp/goktug.txt
-          test "$(grep -c "Savaşmayı seven kimse." /tmp/goktug.txt)" = "1"
-          grep -Fq "**Göktuğ** — Cinsiyet: Erkek" /tmp/goktug.txt
-          node skills/tdk-sozluk/scripts/tdk.mjs Alp | tee /tmp/alp.txt
-          grep -Fq "Yiğit, kahraman, cesur, bahadır kimse." /tmp/alp.txt
-          grep -Fq "**Alp** — Cinsiyet: Erkek" /tmp/alp.txt
-          node skills/tdk-sozluk/scripts/tdk.mjs Atlas | tee /tmp/atlas.txt
-          grep -Fq "**Atlas** — Cinsiyet: Kadın" /tmp/atlas.txt
-          grep -Fq "Yüzü parlak, sık dokunmuş bir tür ipekli kumaş." /tmp/atlas.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: node --test tests/tdk.test.mjs
