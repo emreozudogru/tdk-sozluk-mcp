@@ -170,8 +170,8 @@ export async function run(args, { fetchImpl = globalThis.fetch, timeoutMs = TIME
 	}
 	if (sonuc.ozel) {
 		const { kaynak, url, kart_url } = sonuc.ozel;
-		parcalar.push("## " + kaynak + "\nBu kaynak henüz sorgulanmadı. Sonucu [resmî TDK sayfasında](" +
-			(kart_url ?? url).replace(/[()]/g, c => c === "(" ? "%28" : "%29") + ") tarayıcıyla doğrula.");
+		parcalar.push("## " + kaynak + "\nBu kaynak henüz sorgulanmadı. [Resmî TDK kaydı](" +
+			(kart_url ?? url).replace(/[()]/g, c => c === "(" ? "%28" : "%29") + ").");
 	}
 	return { code, stdout: parcalar.join("\n\n") };
 }

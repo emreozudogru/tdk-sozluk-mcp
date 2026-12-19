@@ -137,4 +137,5 @@ test("Kişi adı bağlantısı doğrudan resmî karta gider ama sonucu doğrulan
 	assert.equal(raw.ozel.url + "#kisi-ad-card", raw.ozel.kart_url);
 	const md = await run(args, { fetchImpl: noFetch });
 	assert.match(md.stdout, /#kisi-ad-card\)/);
+	assert.doesNotMatch(md.stdout, /tarayıcıyla doğrula/);
 });

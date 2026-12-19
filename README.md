@@ -4,9 +4,9 @@ Türk Dil Kurumu sözlükleri için **ajan becerisi**. Kurulacak parça [`skills
 
 ## Kurulum
 
-`skills/tdk-sozluk/` klasörünü, içeriğini koruyarak ajanın beceri dizinine kopyala ve gerekiyorsa becerileri yenile. Ajan beceri klasörlerini desteklemiyorsa, [SKILL.md](skills/tdk-sozluk/SKILL.md) dosyasını iş akışı olarak kullan. Sözlük sorgusu için tarayıcı erişimi, aşağıdaki isteğe bağlı komutlar için Node 18+ gerekir.
+`skills/tdk-sozluk/` klasörünü, içeriğini koruyarak ajanın beceri dizinine kopyala ve gerekiyorsa becerileri yenile. Ajan beceri klasörlerini desteklemiyorsa, [SKILL.md](skills/tdk-sozluk/SKILL.md) dosyasını iş akışı olarak kullan. Doğrudan GTS sorgusu için Node 18+ gerekir; varsayılan akış tarayıcı açmaz.
 
-- **Kişi adları ve diğer özel sözlükler:** Ajan TDK'nın normal tarayıcı arayüzünde ilgili kartı okur. Örneğin [Aksel](https://ozel.sozluk.gov.tr/kelime/aksel) sayfasında **Kişi Adları** kartı. Tarayıcısı yoksa sonucu doğruladığını iddia etmez.
+- **Kişi adları ve diğer özel sözlükler:** Doğrudan erişim doğrulanmadığı için ajan varsayılan olarak yalnızca [Aksel gibi resmî bir kart bağlantısı](https://ozel.sozluk.gov.tr/kelime/aksel#kisi-ad-card) verir ve sonucu doğrulayamadığını söyler. Tarayıcı ancak kullanıcı isterse kullanılır.
 - **Güncel Türkçe Sözlük:** Betik sorguyu doğrudan yapar ve anlamları kaynak bağlantısıyla döndürür. İstek 8 saniyede zaman aşımına uğrar.
 
 ```bash
@@ -23,7 +23,7 @@ node skills/tdk-sozluk/scripts/tdk.mjs --sozluk=bilim-sanat --json -- "göz"
 
 [Hermes'in beceri belgelerine](https://hermesagent.com/docs/user-guide/features/skills) göre beceriyi depo dışında da kullanmak için `skills/tdk-sozluk/` klasörünü **kullandığın Hermes profilinin** beceri dizinine kopyala. Varsayılan profilde hedef `~/.hermes/skills/tdk-sozluk/`; adlandırılmış profilde o profilin dizinini kullan. Depoyu klonlamak tek başına kurulum değildir.
 
-Depo dışında yeni bir Hermes oturumu aç. `/tdk-sozluk Aksel isminin anlamı ne?` ile becerinin yüklendiğini ve Kişi Adları kartına gittiğini (tarayıcı yoksa bunu açıkça söylediğini) kontrol et. Ardından `/tdk-sozluk elma için betikle Güncel Türkçe Sözlük'e bak` diyerek betiğin kurulu beceri klasöründen bulunduğunu kontrol et.
+Depo dışında yeni bir Hermes oturumu aç. `/tdk-sozluk Aksel isminin anlamı ne?` ile becerinin yüklendiğini ve tarayıcı açmadan Kişi Adları kartı bağlantısını verdiğini kontrol et. Ardından `/tdk-sozluk elma için betikle Güncel Türkçe Sözlük'e bak` diyerek betiğin kurulu beceri klasöründen bulunduğunu kontrol et.
 
 ## Test
 
