@@ -1,6 +1,10 @@
 ---
 name: tdk-sozluk
 description: Türk Dil Kurumu sözlüklerinde kelime, isim ve terim anlamı arar (ozel.sozluk.gov.tr özel sözlükleri + Güncel Türkçe Sözlük). Bir kişi adının anlamı, bir kelimenin anlamı/kökeni/hangi sözlükte geçtiği, atasözü-deyim, yöresel ağız, Osmanlıca veya lehçe karşılığı sorulduğunda kullan.
+compatibility: Node 18+ veya curl ile internete erişim gerekir. MCP destekleniyorsa dağıtılmış Worker ucu kullanılabilir.
+metadata:
+  author: emreozudogru
+  version: "1.0"
 ---
 
 # TDK Sözlük
@@ -28,16 +32,17 @@ Türk Dil Kurumu'nun sözlüklerinde arama yapar. İki kaynak:
 
 İstemci MCP destekliyorsa bu iki araç doğrudan çağrılır.
 
-**2) Bu depodaki betik (Node 18+, ağ erişimi olan her yerde).**
+**2) Bu becerideki betik (Node 18+, ağ erişimi olan her yerde).**
 
 ```bash
-node scripts/tdk.mjs Aksel                  # isim + tüm sözlükler
+node scripts/tdk.mjs Aksel                          # isim + tüm sözlükler
 node scripts/tdk.mjs göz --sozluk=bilim-sanat
 node scripts/tdk.mjs aksak --json
 ```
 
-**3) Doğrudan HTTP.** `curl` ile:
+Betik aynı dizindedir (`scripts/tdk.mjs`); çıktı Markdown'dır, `--json` ham veriyi verir.
 
+**3) Doğrudan HTTP.** `curl` ile:
 ```bash
 curl -sS "https://api.sozluk.gov.tr/kisi-ad?ara=Aksel&searchType=web" \
   -H "Accept: */*" \

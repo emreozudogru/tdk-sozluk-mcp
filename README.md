@@ -7,7 +7,31 @@ Türk Dil Kurumu sözlükleri için uzak (remote) bir MCP sunucusu. Cloudflare W
 
 ## Nasıl çalışır
 
-`ozel.sozluk.gov.tr` sayfası arama yaparken `https://api.sozluk.gov.tr/<uç>?ara=KELİME&searchType=web` uçlarına istek atar. Bu uçlar tarayıcı dışından çağrıldığında 403 ("yalnızca yetkili web arayüzünden erişilebilir") döner; istek `Origin: https://ozel.sozluk.gov.tr` ve `Referer` başlıklarıyla gönderildiğinde JSON döner. Bu sunucu söz konusu uçlara bu başlıklarla gider. Resmî, belgelenmiş bir TDK API'si değildir; TDK sayfayı değiştirirse uçlar da değişebilir.
+`ozel.sozluk.gov.tr` sayfası arama yaparken `https://api.sozluk.gov.tr/<uç>?ara=KELİME&searchType=web` uçlarına istek atar. Bu uçlar yalnızca `Origin`/`Referer` ile çağrıldığında yine 403 döner; tam tarayıcı başlık kümesi (`Sec-Fetch-*` ve masaüstü Chrome UA) gönderildiğinde JSON döner. Bu sunucu söz konusu uçlara o başlıklarla gider. Resmî, belgelenmiş bir TDK API'si değildir; TDK sayfayı değiştirirse uçlar da değişebilir.
+
+## Beceri (Agent Skill) — MCP olmadan kullanım
+
+MCP desteklemeyen ajanlar için depo bir [Agent Skill](https://agentskills.io/specification) de içerir:
+
+```
+skills/tdk-sozluk/
+├── SKILL.md              # ad, açıklama, uçlar, yanıt biçimleri, davranış kuralları
+└── scripts/tdk.mjs       # Node 18+ ile çalışan tek dosya sorgu betiği
+```
+
+- Beceri, MCP sunucusu dağıtılmamış olsa da çalışır: betik doğrudan TDK uçlarına gider.
+- MCP dağıtılmışsa `SKILL.md` ajanı önce MCP araçlarını kullanmaya yönlendirir.
+- Devreye alma yolları: beceri klasörünü ajanınızın skill dizinine kopyala; Claude Code'da bu depoyu
+  plugin market olarak ekle; ya da sistem istemine "depodaki `skills/tdk-sozluk/SKILL.md` dosyasını oku
+  ve talimatlarına uy" yaz. Hermes, OpenBot, Mirza gibi ajanlarda depoyu araç olarak gösterip bu dosyayı
+  okutmak aynı etkiyi verir.
+
+```bash
+node skills/tdk-sozluk/scripts/tdk.mjs Aksel            # ismin anlamı + cinsiyeti
+node skills/tdk-sozluk/scripts/tdk.mjs göz              # tüm sözlüklerde kelime
+node skills/tdk-sozluk/scripts/tdk.mjs aksak --sozluk=koken-bilgisi
+node skills/tdk-sozluk/scripts/tdk.mjs Aksel --json     # ham veri
+```
 
 ## Dağıtım (Cloudflare Workers)
 
