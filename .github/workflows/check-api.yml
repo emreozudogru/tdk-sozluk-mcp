@@ -8,6 +8,7 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - name: 1) Başlıksız istek
         run: |
           curl -sS -D /tmp/h1.txt -o /tmp/a.json -w "durum: %{http_code}\n" "https://api.sozluk.gov.tr/kisi-ad?ara=Aksel&searchType=web"
